@@ -1,0 +1,927 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#11121E"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Fluye">
+<meta name="description" content="Fluye, el teleprompter que sigue tu voz.">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-512.png">
+<style>:root{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+</head><body>
+<title>Fluye Teleprompter</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap">
+<style>
+/* Layout: estudio oscuro. Editor a dos columnas (biblioteca + guion) y un escenario a pantalla completa con línea de lectura ámbar. */
+:root{
+  --stage:#11121E;      /* fondo del escenario */
+  --panel:#1A1C2C;      /* superficies */
+  --panel-2:#22253A;
+  --rule:#2E3150;
+  --paper:#F2F0EB;      /* texto principal */
+  --muted:#9094AE;
+  --signal:#FFB547;     /* línea de lectura / marca */
+  --signal-ink:#2A1A00;
+  --live:#4FD1A5;       /* escuchando */
+  --cue:#8FA8FF;        /* notas [PAUSA] */
+  --danger:#FF7A7A;
+  --f-display:"Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --f-body:"Atkinson Hyperlegible", "Segoe UI", system-ui, -apple-system, sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--stage);color:var(--paper);font-family:var(--f-body);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+
+/* ---------- Editor ---------- */
+#editor{min-height:100%;display:flex;flex-direction:column;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 32px;max-width:1180px;margin:0 auto;gap:20px}
+.brand{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--f-display);font-weight:800;font-size:26px;letter-spacing:-.02em}
+.logo svg{flex:none}
+.tagline{color:var(--muted);font-size:14px}
+.brand .spacer{flex:1}
+.engine{font-size:12px;color:var(--muted);border:1px solid var(--rule);border-radius:999px;padding:4px 10px}
+.engine b{color:var(--live);font-weight:700}
+.engine.off b{color:var(--danger)}
+
+.layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:20px;flex:1}
+@media (max-width:760px){.layout{grid-template-columns:minmax(0,1fr)}.library{order:2}}
+.library{display:flex;flex-direction:column;gap:8px;min-width:0}
+.lib-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.label{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.lib-list{display:flex;flex-direction:column;gap:4px;list-style:none;margin:0;padding:0}
+.lib-item{display:flex;align-items:center;gap:6px;border-radius:10px;padding:8px 10px;background:transparent;border:1px solid transparent;text-align:left;width:100%}
+.lib-item:hover{background:var(--panel)}
+.lib-item[aria-current="true"]{background:var(--panel);border-color:var(--rule)}
+.lib-item .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lib-item .w{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.icon-btn{background:transparent;border:1px solid var(--rule);border-radius:10px;width:36px;height:36px;display:inline-grid;place-items:center;color:var(--paper)}
+.icon-btn:hover{background:var(--panel-2)}
+.del{opacity:.0;border:none;background:none;color:var(--muted);padding:2px 4px}
+.lib-item:hover .del,.lib-item[aria-current="true"] .del{opacity:1}
+
+.compose{display:flex;flex-direction:column;gap:12px;min-width:0}
+#title{background:transparent;border:none;border-bottom:1px solid var(--rule);font-family:var(--f-display);font-weight:700;font-size:28px;letter-spacing:-.01em;padding:4px 0 8px;width:100%}
+#title:focus{outline:none;border-bottom-color:var(--signal)}
+#script{flex:1;min-height:340px;resize:vertical;background:var(--panel);border:1px solid var(--rule);border-radius:14px;padding:18px;font-size:18px;line-height:1.6;width:100%}
+#script:focus{outline:none;border-color:var(--signal)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.meta b{color:var(--paper)}
+.hint{font-size:13px;color:var(--muted)}
+.hint code{background:var(--panel-2);border-radius:6px;padding:1px 6px;color:var(--cue);font-family:inherit}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{border:1px solid var(--rule);background:var(--panel);border-radius:12px;padding:11px 16px;font-weight:700;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{background:var(--panel-2)}
+.btn.primary{background:var(--signal);color:var(--signal-ink);border-color:var(--signal);font-size:16px;padding:13px 22px}
+.btn.primary:hover{filter:brightness(1.05)}
+.actions .spacer{flex:1}
+
+.features{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;border-top:1px solid var(--rule);padding-top:18px}
+.feat h3{font-family:var(--f-display);font-size:16px;margin:0 0 4px;font-weight:700}
+.feat p{margin:0;color:var(--muted);font-size:14px}
+
+/* ---------- Prompter ---------- */
+#prompter{position:fixed;inset:0;background:var(--stage);overflow:hidden;z-index:20;touch-action:none;user-select:none;-webkit-user-select:none}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);opacity:0}
+#prompter.has-cam #cam{opacity:1}
+.shade{position:absolute;inset:0;background:var(--stage);opacity:0;pointer-events:none}
+#prompter.has-cam .shade{opacity:.62}
+#stage{position:absolute;inset:0;overflow:hidden}
+#text{position:absolute;left:0;right:0;top:0;will-change:transform;font-family:var(--f-body);font-weight:400;color:var(--paper);overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto}
+#text p{margin:0 0 .7em}
+#text .w{border-radius:.15em;transition:color .25s,opacity .25s}
+#text.dim .w.read{opacity:.32}
+#text .w.now{color:var(--signal)}
+#text .w.b{font-weight:700}
+#text .w.hl{background:rgba(255,181,71,.22);box-shadow:0 0 0 .08em rgba(255,181,71,.22);border-radius:.12em}
+#text .cue{display:inline-block;font-size:.5em;vertical-align:middle;color:var(--cue);border:2px solid currentColor;border-radius:.4em;padding:.05em .5em;margin:0 .2em;font-weight:700;letter-spacing:.04em}
+#text .end{font-size:.5em;color:var(--muted);text-align:center;padding:1em 0 60vh}
+.readline{position:absolute;left:0;right:0;height:0;pointer-events:none}
+.readline::before{content:"";position:absolute;left:0;border-left:16px solid var(--signal);border-top:12px solid transparent;border-bottom:12px solid transparent;top:-12px}
+.readline::after{content:"";position:absolute;left:24px;right:24px;top:0;border-top:2px dashed var(--signal);opacity:.2}
+.hud{position:absolute;left:0;right:0;display:flex;align-items:center;gap:8px;transition:opacity .3s,transform .3s;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+.hud-top{top:0;padding-top:calc(env(safe-area-inset-top,0px) + 10px);padding-bottom:24px;background:linear-gradient(var(--stage),transparent)}
+.hud-bottom{bottom:0;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 14px);padding-top:28px;justify-content:center;background:linear-gradient(transparent,var(--stage) 55%);flex-wrap:wrap}
+#prompter.idle .hud{opacity:0;pointer-events:none}
+#prompter.idle .hud-top{transform:translateY(-8px)}
+#prompter.idle .hud-bottom{transform:translateY(8px)}
+.chip{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:6px 12px;background:var(--panel);border:1px solid var(--rule);font-size:13px;font-weight:700;white-space:nowrap}
+.chip .dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.chip.live .dot{background:var(--live);box-shadow:0 0 0 0 var(--live);animation:pulse 1.4s infinite}
+.chip.wait .dot{background:var(--signal)}
+.chip.err .dot{background:var(--danger)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(79,209,165,.6)}70%{box-shadow:0 0 0 8px rgba(79,209,165,0)}100%{box-shadow:0 0 0 0 rgba(79,209,165,0)}}
+.hud-top .spacer{flex:1}
+.stat{font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted);white-space:nowrap}
+.stat b{color:var(--paper)}
+.progress{position:absolute;left:0;top:0;height:3px;background:var(--signal);width:0;transition:width .3s}
+.ctl{width:48px;height:48px;border-radius:14px;background:var(--panel);border:1px solid var(--rule);display:inline-grid;place-items:center;color:var(--paper)}
+.ctl:hover{background:var(--panel-2)}
+.ctl[aria-pressed="true"]{border-color:var(--signal);color:var(--signal)}
+.mic{width:68px;height:68px;border-radius:50%;background:var(--signal);color:var(--signal-ink);border:none;margin:0 6px}
+.mic[aria-pressed="true"]{background:var(--live);color:#06281C}
+.mic.auto{background:var(--paper);color:var(--stage)}
+.rec-on{color:var(--danger)!important;border-color:var(--danger)!important}
+#countdown{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--f-display);font-size:min(40vw,240px);font-weight:800;color:var(--signal);pointer-events:none;text-shadow:0 4px 40px rgba(0,0,0,.5)}
+
+.sheet{position:absolute;right:0;top:0;bottom:0;width:min(380px,100%);background:var(--panel);border-left:1px solid var(--rule);z-index:5;overflow-y:auto;padding:calc(env(safe-area-inset-top,0px) + 16px) max(18px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) 18px;display:flex;flex-direction:column;gap:18px;touch-action:pan-y;user-select:auto}
+.sheet h2{font-family:var(--f-display);font-size:20px;margin:0;flex:1}
+.sheet-head{display:flex;align-items:center;gap:8px}
+.field{display:flex;flex-direction:column;gap:8px}
+.field-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.field output{font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px}
+input[type=range]{width:100%;accent-color:var(--signal)}
+select{background:var(--panel-2);border:1px solid var(--rule);border-radius:10px;padding:8px 10px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--panel-2);border-radius:12px;padding:3px;gap:3px}
+.seg button{border:none;background:transparent;border-radius:9px;padding:8px 4px;font-weight:700;font-size:13px;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--signal);color:var(--signal-ink)}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer}
+.switch input{appearance:none;-webkit-appearance:none;width:42px;height:24px;border-radius:999px;background:var(--rule);position:relative;flex:none;cursor:pointer;transition:background .2s}
+.switch input::after{content:"";position:absolute;width:18px;height:18px;border-radius:50%;background:var(--paper);top:3px;left:3px;transition:left .2s}
+.switch input:checked{background:var(--signal)}
+.switch input:checked::after{left:21px}
+.swatches{display:flex;gap:8px}
+.swatches button{width:34px;height:34px;border-radius:50%;border:2px solid var(--rule)}
+.swatches button[aria-pressed="true"]{border-color:var(--paper);box-shadow:0 0 0 2px var(--signal)}
+.small{font-size:12px;color:var(--muted);margin:0}
+
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 110px);transform:translateX(-50%);background:var(--paper);color:var(--stage);font-weight:700;padding:10px 16px;border-radius:12px;z-index:50;max-width:min(92vw,520px);text-align:center;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.finish{position:absolute;inset:0;display:grid;place-items:center;z-index:6;background:rgba(17,18,30,.86);padding:24px}
+.finish-card{background:var(--panel);border:1px solid var(--rule);border-radius:18px;padding:24px;max-width:380px;width:100%;display:flex;flex-direction:column;gap:14px;text-align:center}
+.finish-card h2{font-family:var(--f-display);font-size:26px;margin:0}
+.finish-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.finish-stats div{background:var(--panel-2);border-radius:12px;padding:10px 4px}
+.finish-stats b{display:block;font-family:var(--f-display);font-size:22px;font-variant-numeric:tabular-nums}
+.finish-stats span{font-size:12px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div id="editor">
+  <header class="brand">
+    <div class="logo" aria-label="Fluye">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#FFB547"/><path d="M8 12h18M8 17h13M8 22h8" stroke="#2A1A00" stroke-width="3" stroke-linecap="round"/><circle cx="25" cy="22" r="3" fill="#2A1A00"/></svg>
+      Fluye
+    </div>
+    <span class="tagline">El teleprompter que sigue tu voz</span>
+    <span class="spacer"></span>
+    <span class="engine" id="engine">Voz: <b>buscando…</b></span>
+  </header>
+
+  <div class="layout">
+    <aside class="library" aria-label="Tus guiones">
+      <div class="lib-head">
+        <span class="label">Tus guiones</span>
+        <button class="icon-btn" id="newScript" title="Nuevo guion" aria-label="Nuevo guion">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </div>
+      <ul class="lib-list" id="libList"></ul>
+    </aside>
+
+    <main class="compose">
+      <input id="title" aria-label="Título del guion" placeholder="Título del guion">
+      <textarea id="script" aria-label="Texto del guion" placeholder="Pega o escribe aquí tu guion…"></textarea>
+      <div class="meta" id="meta"></div>
+      <p class="hint">Notas entre corchetes, como <code>[PAUSA]</code> o <code>[sonríe]</code>, se ven pero no se leen. Marca <code>**negritas**</code> o <code>==resaltado==</code> para lo que quieras enfatizar.</p>
+      <div class="actions">
+        <button class="btn" id="importBtn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+          Importar .txt
+        </button>
+        <input type="file" id="fileInput" accept=".txt,.md,text/plain" hidden>
+        <span class="spacer"></span>
+        <button class="btn primary" id="startBtn">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          Abrir teleprompter
+        </button>
+      </div>
+    </main>
+  </div>
+
+  <section class="features" aria-label="Qué hace Fluye">
+    <div class="feat"><h3>Avanza cuando hablas</h3><p>Reconoce tu voz en español y mueve el texto palabra por palabra. Si te detienes, espera. Si improvisas, te encuentra.</p></div>
+    <div class="feat"><h3>Listo para el estudio</h3><p>Modo espejo para cristal de teleprompter, línea de lectura ajustable, control con teclado o clicker Bluetooth.</p></div>
+    <div class="feat"><h3>Sin cuentas ni marcas de agua</h3><p>Tus guiones se guardan en tu dispositivo. Toca cualquier palabra para saltar a ella.</p></div>
+  </section>
+</div>
+
+<section id="prompter" hidden aria-label="Teleprompter">
+  <video id="cam" playsinline muted></video>
+  <div class="shade"></div>
+  <div id="stage"><div id="text" lang="es"></div></div>
+  <div class="readline" id="readline"></div>
+  <div class="progress" id="progress"></div>
+
+  <div class="hud hud-top">
+    <button class="ctl" id="exitBtn" title="Volver al editor (Esc)" aria-label="Volver al editor">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <span class="chip" id="status"><span class="dot"></span><span id="statusText">Listo</span></span>
+    <span class="spacer"></span>
+    <span class="stat" id="wpmStat" hidden><b id="wpm">0</b> ppm</span>
+    <span class="stat"><b id="clock">0:00</b></span>
+    <span class="stat"><b id="pct">0%</b></span>
+  </div>
+
+  <div class="hud hud-bottom">
+    <button class="ctl" id="restartBtn" title="Volver al inicio" aria-label="Volver al inicio">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+    </button>
+    <button class="ctl" id="smallerBtn" title="Letra más chica (−)" aria-label="Letra más chica"><span style="font-weight:700;font-size:15px">A−</span></button>
+    <button class="mic" id="goBtn" aria-pressed="false" aria-label="Empezar">
+      <svg id="goIcon" width="30" height="30" viewBox="0 0 24 24" fill="currentColor"></svg>
+    </button>
+    <button class="ctl" id="biggerBtn" title="Letra más grande (+)" aria-label="Letra más grande"><span style="font-weight:700;font-size:19px">A+</span></button>
+    <button class="ctl" id="mirrorBtn" title="Espejo (M)" aria-label="Espejo" aria-pressed="false">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M8 7L3 12l5 5V7z"/><path d="M16 7l5 5-5 5V7z"/></svg>
+    </button>
+    <button class="ctl" id="recBtn" title="Grabar video" aria-label="Grabar video" hidden>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="7"/></svg>
+    </button>
+    <button class="ctl" id="settingsBtn" title="Ajustes" aria-label="Ajustes">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+    </button>
+  </div>
+
+  <div id="countdown" hidden></div>
+
+  <aside class="sheet" id="sheet" hidden aria-label="Ajustes">
+    <div class="sheet-head"><h2>Ajustes</h2>
+      <button class="icon-btn" id="closeSheet" aria-label="Cerrar ajustes"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="field">
+      <span class="label">Cómo avanza el texto</span>
+      <div class="seg" id="modeSeg">
+        <button data-mode="voice" aria-pressed="true">Con mi voz</button>
+        <button data-mode="auto" aria-pressed="false">Automático</button>
+        <button data-mode="manual" aria-pressed="false">Manual</button>
+      </div>
+      <p class="small" id="modeHelp"></p>
+    </div>
+    <div class="field">
+      <div class="field-row"><label class="label" for="lang">Idioma de tu voz</label></div>
+      <select id="lang">
+        <option value="es-MX">Español (México)</option>
+        <option value="es-US">Español (Estados Unidos)</option>
+        <option value="es-ES">Español (España)</option>
+        <option value="es-AR">Español (Argentina)</option>
+        <option value="es-CO">Español (Colombia)</option>
+        <option value="en-US">English (US)</option>
+        <option value="pt-BR">Português (Brasil)</option>
+      </select>
+    </div>
+    <div class="field" id="speedField">
+      <div class="field-row"><label class="label" for="speed">Velocidad automática</label><output id="speedOut"></output></div>
+      <input type="range" id="speed" min="1" max="20" step="1">
+    </div>
+    <div class="field">
+      <div class="field-row"><label class="label" for="size">Tamaño de letra</label><output id="sizeOut"></output></div>
+      <input type="range" id="size" min="22" max="140" step="2">
+    </div>
+    <div class="field">
+      <div class="field-row"><label class="label" for="margin">Márgenes</label><output id="marginOut"></output></div>
+      <input type="range" id="margin" min="0" max="30" step="1">
+    </div>
+    <div class="field">
+      <div class="field-row"><label class="label" for="leading">Interlineado</label><output id="leadingOut"></output></div>
+      <input type="range" id="leading" min="1.1" max="2" step="0.05">
+    </div>
+    <div class="field">
+      <div class="field-row"><label class="label" for="linePos">Altura de la línea de lectura</label><output id="linePosOut"></output></div>
+      <input type="range" id="linePos" min="12" max="60" step="1">
+      <p class="small">Más arriba si tu cámara está arriba de la pantalla, así tus ojos no se notan.</p>
+    </div>
+    <div class="field">
+      <span class="label">Color del texto</span>
+      <div class="swatches" id="swatches">
+        <button data-color="#F2F0EB" style="background:#F2F0EB" aria-label="Blanco"></button>
+        <button data-color="#FFE27A" style="background:#FFE27A" aria-label="Amarillo"></button>
+        <button data-color="#9BF2CF" style="background:#9BF2CF" aria-label="Verde"></button>
+        <button data-color="#A9D4FF" style="background:#A9D4FF" aria-label="Azul"></button>
+      </div>
+    </div>
+    <label class="switch"><span>Espejo horizontal</span><input type="checkbox" id="mirrorH"></label>
+    <label class="switch"><span>Voltear vertical</span><input type="checkbox" id="mirrorV"></label>
+    <label class="switch"><span>Atenuar lo que ya leíste</span><input type="checkbox" id="dimRead"></label>
+    <label class="switch"><span>Cuenta regresiva 3, 2, 1</span><input type="checkbox" id="countdownOn"></label>
+    <label class="switch" id="camRow"><span>Cámara de fondo y grabación</span><input type="checkbox" id="camOn"></label>
+    <p class="small">Atajos: Espacio inicia o pausa, flechas y Re Pág/Av Pág mueven el texto, + y − cambian la letra, M espejo, Esc sale. Funcionan con la mayoría de los clickers Bluetooth.</p>
+  </aside>
+
+  <div class="finish" id="finish" hidden>
+    <div class="finish-card">
+      <h2>¡Terminaste!</h2>
+      <div class="finish-stats">
+        <div><b id="fTime">0:00</b><span>duración</span></div>
+        <div><b id="fWords">0</b><span>palabras</span></div>
+        <div><b id="fWpm">0</b><span>palabras/min</span></div>
+      </div>
+      <p class="small" id="fNote"></p>
+      <div class="actions" style="justify-content:center">
+        <button class="btn" id="fSrt" hidden>Subtítulos .srt</button>
+        <button class="btn" id="fAgain">Otra toma</button>
+        <button class="btn primary" id="fClose">Listo</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(() => {
+"use strict";
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("fluye:" + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("fluye:" + k, JSON.stringify(v)); } catch {} }
+};
+
+/* ---------------- Guiones ---------------- */
+const SAMPLE = {
+  id: "ejemplo",
+  title: "Guion de ejemplo",
+  body: `Hola, bienvenidos a un nuevo video. Hoy les voy a mostrar cómo grabar contenido sin aprenderse el guion de memoria.
+
+[sonríe]
+
+La idea es sencilla. Tú hablas con naturalidad y el texto avanza al ritmo de tu voz. Si haces una pausa para respirar, el teleprompter te espera.
+
+[PAUSA]
+
+Y si te equivocas o improvisas una frase, no pasa nada. En cuanto vuelves al guion, la aplicación te encuentra y sigue contigo.
+
+**Pruébalo ahora mismo:** presiona el botón del micrófono y lee este párrafo en voz alta. Vas a ver cómo ==cada palabra se ilumina== cuando la dices.
+
+Si te gustó, compártelo con alguien que grabe videos. Nos vemos en el próximo.`,
+  updated: Date.now()
+};
+let scripts = store.get("scripts", null);
+if (!Array.isArray(scripts) || !scripts.length) scripts = [SAMPLE];
+let currentId = store.get("current", scripts[0].id);
+if (!scripts.find(s => s.id === currentId)) currentId = scripts[0].id;
+const cur = () => scripts.find(s => s.id === currentId);
+const saveScripts = () => { store.set("scripts", scripts); store.set("current", currentId); };
+
+const titleEl = $("title"), scriptEl = $("script");
+function countWords(t) { return (t.replace(/\[[^\]]*\]/g, " ").replace(/\*\*|==/g, "").match(/[\p{L}\p{N}]+/gu) || []).length; }
+function fmtTime(sec) { sec = Math.max(0, Math.round(sec)); return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0"); }
+function renderMeta() {
+  const n = countWords(scriptEl.value);
+  const sec = n / 140 * 60;
+  $("meta").innerHTML = `<span><b>${n.toLocaleString("es-MX")}</b> palabras</span><span>Duración aprox. <b>${fmtTime(sec)}</b> a 140 palabras/min</span>`;
+}
+function renderLib() {
+  const ul = $("libList"); ul.innerHTML = "";
+  [...scripts].sort((a, b) => b.updated - a.updated).forEach(s => {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.className = "lib-item"; b.setAttribute("aria-current", s.id === currentId);
+    const t = document.createElement("span"); t.className = "t"; t.textContent = s.title || "Sin título";
+    const w = document.createElement("span"); w.className = "w"; w.textContent = countWords(s.body);
+    const d = document.createElement("span"); d.className = "del"; d.title = "Borrar"; d.setAttribute("role", "button"); d.setAttribute("aria-label", "Borrar guion"); d.textContent = "×";
+    b.append(t, w, d);
+    b.onclick = (e) => {
+      if (e.target === d) { deleteScript(s.id, b, d); return; }
+      currentId = s.id; loadCurrent(); saveScripts(); renderLib();
+    };
+    li.append(b); ul.append(li);
+  });
+}
+function deleteScript(id, row, d) {
+  if (d.dataset.confirm !== "1") { d.dataset.confirm = "1"; d.textContent = "¿Borrar?"; setTimeout(() => { d.dataset.confirm = ""; d.textContent = "×"; }, 2500); return; }
+  scripts = scripts.filter(s => s.id !== id);
+  if (!scripts.length) scripts = [{ ...SAMPLE, updated: Date.now() }];
+  if (currentId === id) currentId = scripts[0].id;
+  saveScripts(); loadCurrent(); renderLib();
+}
+function loadCurrent() { const s = cur(); titleEl.value = s.title; scriptEl.value = s.body; renderMeta(); }
+let saveT;
+function onEdit() {
+  const s = cur(); s.title = titleEl.value; s.body = scriptEl.value; s.updated = Date.now();
+  renderMeta(); clearTimeout(saveT); saveT = setTimeout(() => { saveScripts(); renderLib(); }, 400);
+}
+titleEl.addEventListener("input", onEdit); scriptEl.addEventListener("input", onEdit);
+$("newScript").onclick = () => {
+  const s = { id: "s" + Date.now().toString(36), title: "Nuevo guion", body: "", updated: Date.now() };
+  scripts.push(s); currentId = s.id; saveScripts(); loadCurrent(); renderLib(); titleEl.select();
+};
+$("importBtn").onclick = () => $("fileInput").click();
+$("fileInput").onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  const text = await f.text();
+  const s = { id: "s" + Date.now().toString(36), title: f.name.replace(/\.[^.]+$/, ""), body: text, updated: Date.now() };
+  scripts.push(s); currentId = s.id; saveScripts(); loadCurrent(); renderLib(); e.target.value = "";
+  toast("Guion importado");
+};
+loadCurrent(); renderLib();
+
+/* ---------------- Ajustes ---------------- */
+const DEF = { mode: "voice", lang: "es-MX", speed: 6, size: (window.innerWidth < 600 ? 36 : 56), margin: 8, leading: 1.4, linePos: 32, color: "#F2F0EB", mirrorH: false, mirrorV: false, dimRead: true, countdownOn: true };
+const S = Object.assign({}, DEF, store.get("settings", {}));
+const saveS = () => store.set("settings", S);
+
+/* ---------------- Texto normalizado y coincidencias ---------------- */
+const norm = (w) => w.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9ñ]/g, "");
+const tokenize = (t) => (t.match(/[\p{L}\p{N}]+/gu) || []).map(norm).filter(Boolean);
+function lev(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  const m = a.length, n = b.length; let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) { const row = [i]; for (let j = 1; j <= n; j++) row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = row; }
+  return prev[n];
+}
+function same(a, b) {
+  if (a === b) return true;
+  const la = a.length, lb = b.length, mn = Math.min(la, lb);
+  if (mn >= 4 && (a.startsWith(b) || b.startsWith(a)) && Math.abs(la - lb) <= 3) return true;
+  if (mn >= 5) { const d = lev(a, b); return d <= (mn >= 8 ? 2 : 1); }
+  return false;
+}
+let words = [];   // [{n: normalizado, el: span}]
+function findAhead(w, from, look) {
+  const end = Math.min(words.length - 1, from + look);
+  for (let j = from; j <= end; j++) if (same(words[j].n, w)) return j;
+  return -1;
+}
+/* Alinea palabras dichas desde una posición. Saltos largos se confirman con la palabra siguiente. */
+function align(spoken, start) {
+  let pos = start;
+  for (let i = 0; i < spoken.length; i++) {
+    const w = spoken[i];
+    const look = w.length <= 3 ? 2 : 14;
+    const j = findAhead(w, pos, look);
+    if (j < 0) continue;
+    if (j - pos > 3) {
+      const nx = spoken[i + 1];
+      if (!nx || findAhead(nx, j + 1, 3) < 0) continue;
+    }
+    pos = j + 1;
+  }
+  return pos;
+}
+
+/* ---------------- Escenario ---------------- */
+const P = $("prompter"), textEl = $("text"), stage = $("stage");
+let pos = 0, anchor = 0, y = 0, yTarget = 0, tops = [], running = false, counting = false;
+let startedAt = 0, elapsedBefore = 0, lastHeard = 0, lastRendered = -1, userDrag = false;
+
+function buildText(body) {
+  textEl.innerHTML = ""; words = [];
+  const paras = body.replace(/\r/g, "").split(/\n+/).filter(p => p.trim());
+  for (const para of paras) {
+    const p = document.createElement("p");
+    for (const part of para.split(/(\[[^\]]*\])/)) {
+      if (!part) continue;
+      if (/^\[[^\]]*\]$/.test(part)) { const c = document.createElement("span"); c.className = "cue"; c.textContent = part.slice(1, -1).trim(); p.append(c); continue; }
+      for (const seg of part.split(/(\*\*[^*]+\*\*|==[^=]+==)/)) {
+        if (!seg) continue;
+        let cls = "", txt = seg;
+        if (/^\*\*[^*]+\*\*$/.test(seg)) { cls = " b"; txt = seg.slice(2, -2); }
+        else if (/^==[^=]+==$/.test(seg)) { cls = " hl"; txt = seg.slice(2, -2); }
+        for (const tok of txt.split(/(\s+)/)) {
+          if (!tok) continue;
+          if (/^\s+$/.test(tok)) { p.append(" "); continue; }
+          const n = norm(tok.replace(/[^\p{L}\p{N}]/gu, ""));
+          if (!n) { p.append(tok); continue; }
+          const s = document.createElement("span"); s.className = "w" + cls; s.textContent = tok; s.dataset.i = words.length;
+          words.push({ n, el: s, raw: tok, t: null }); p.append(s);
+        }
+      }
+    }
+    textEl.append(p);
+  }
+  const end = document.createElement("div"); end.className = "end"; end.textContent = "— Fin —"; textEl.append(end);
+}
+function applyLook() {
+  textEl.style.fontSize = S.size + "px";
+  textEl.style.lineHeight = S.leading;
+  textEl.style.color = S.color;
+  textEl.style.paddingLeft = textEl.style.paddingRight = `calc(${S.margin}% + max(20px, env(safe-area-inset-left, 0px)))`;
+  textEl.classList.toggle("dim", S.dimRead);
+  stage.style.transform = `scale(${S.mirrorH ? -1 : 1}, ${S.mirrorV ? -1 : 1})`;
+  $("readline").style.top = (S.mirrorV ? 100 - S.linePos : S.linePos) + "%";
+  $("mirrorBtn").setAttribute("aria-pressed", S.mirrorH);
+  requestAnimationFrame(measure);
+}
+function measure() {
+  tops = words.map(w => w.el.offsetTop + w.el.offsetHeight / 2);
+  setTargetFromPos(true);
+}
+const lineY = () => stage.clientHeight * S.linePos / 100;
+function setTargetFromPos(snap) {
+  if (!words.length) return;
+  const i = Math.min(pos, words.length - 1);
+  const t = pos >= words.length ? (tops[words.length - 1] || 0) + S.size * S.leading : tops[i];
+  yTarget = lineY() - (t || 0);
+  if (snap) y = yTarget;
+}
+function posFromY() {
+  const target = lineY() - y; let lo = 0, hi = tops.length - 1, ans = 0;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (tops[m] <= target + S.size * 0.3) { ans = m; lo = m + 1; } else hi = m - 1; }
+  // primera palabra de esa línea
+  while (ans > 0 && Math.abs(tops[ans - 1] - tops[ans]) < 2) ans--;
+  return ans;
+}
+let lastStampPos = 0, lastStampT = 0;
+function stampTimes() {
+  if (!running || counting || !startedAt) return;
+  const now = elapsed();
+  if (pos > lastStampPos) {
+    const n = pos - lastStampPos, from = Math.max(lastStampT, now - n * 0.45);
+    for (let k = 0; k < n; k++) { const w = words[lastStampPos + k]; if (w && w.t == null) w.t = from + (now - from) * (k / n); }
+  }
+  lastStampPos = pos; lastStampT = now;
+}
+function liveWpm() {
+  const now = elapsed(); let c = 0;
+  for (let i = Math.min(pos, words.length) - 1; i >= 0; i--) { const t = words[i].t; if (t == null || now - t > 20) break; c++; }
+  return Math.round(c * 3);
+}
+function paintWords() {
+  stampTimes();
+  if (pos === lastRendered) return;
+  const a = Math.min(lastRendered < 0 ? 0 : lastRendered, pos), b = Math.max(lastRendered < 0 ? words.length : lastRendered, pos);
+  for (let i = Math.max(0, a - 1); i < Math.min(words.length, b + 1); i++) {
+    words[i].el.classList.toggle("read", i < pos);
+    words[i].el.classList.toggle("now", i === pos && S.mode === "voice");
+  }
+  lastRendered = pos;
+  $("pct").textContent = words.length ? Math.min(100, Math.round(pos / words.length * 100)) + "%" : "0%";
+  $("progress").style.width = (words.length ? Math.min(1, pos / words.length) * 100 : 0) + "%";
+}
+function jumpTo(i, snap) {
+  pos = anchor = Math.max(0, Math.min(words.length, i));
+  lastStampPos = pos;
+  partialSeen = "";
+  setTargetFromPos(snap); paintWords();
+}
+
+let lastT = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
+  if (!P.hidden) {
+    if (running && !counting && S.mode === "auto" && !userDrag) {
+      yTarget -= S.speed * S.size * 0.045 * dt;
+      y = yTarget;
+      const p = posFromY(); if (p !== pos) { pos = anchor = p; paintWords(); }
+      const lastTop = tops[tops.length - 1] || 0;
+      if (lineY() - y > lastTop + S.size) finish();
+    } else if (!userDrag) {
+      y += (yTarget - y) * Math.min(1, dt * 5);
+    }
+    textEl.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0)`;
+    if (running && !counting) {
+      $("clock").textContent = fmtTime(elapsed());
+      if (now - (frame._w || 0) > 1000) { frame._w = now; $("wpmStat").hidden = false; $("wpm").textContent = liveWpm(); }
+      if (S.mode === "voice") updateStatus();
+    }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+const elapsed = () => (elapsedBefore + (running && !counting && startedAt ? (performance.now() - startedAt) : 0)) / 1000;
+
+/* ---------------- Voz ---------------- */
+let voice = { kind: null, d: null, rec: null, want: false };
+let partialSeen = "";
+function onPartial(text) {
+  if (!running || counting || S.mode !== "voice") return;
+  lastHeard = performance.now();
+  const toks = tokenize(text); if (!toks.length) return;
+  const p = align(toks, anchor);
+  if (p > pos) { pos = p; setTargetFromPos(false); paintWords(); checkEnd(); }
+}
+function onFinal(text) {
+  if (!running || counting || S.mode !== "voice") return;
+  lastHeard = performance.now();
+  const p = align(tokenize(text), anchor);
+  pos = Math.max(pos, p); anchor = pos;
+  setTargetFromPos(false); paintWords(); checkEnd();
+}
+function checkEnd() { if (pos >= words.length && words.length) setTimeout(finish, 900); }
+
+async function initVoice() {
+  const eng = $("engine");
+  try {
+    if (window.claude && typeof window.claude.use === "function") {
+      const d = await window.claude.use("dictation");
+      if (d) {
+        voice.kind = "claude"; voice.d = d;
+        d.onPartial(({ text }) => onPartial(text));
+        d.onFinal(({ text }) => onFinal(text));
+        d.onState(({ state, reason }) => {
+          if (state === "idle" && running && S.mode === "voice") {
+            if (reason === "not_granted") { setStatus("err", "Micrófono bloqueado"); toast("Activa el micrófono en los permisos para usar el modo voz."); }
+            else if (reason === "unavailable") { setStatus("err", "Voz no disponible"); }
+            else if (reason === "hidden") { setStatus("wait", "Toca para reanudar"); }
+            else if (reason !== "stopped") { setStatus("wait", "Toca para reanudar"); }
+            pause(true);
+          }
+        });
+      }
+    }
+  } catch {}
+  if (!voice.kind) {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SR) { voice.kind = "native"; voice.SR = SR; }
+  }
+  if (voice.kind) { eng.innerHTML = "Voz: <b>lista</b>"; eng.classList.remove("off"); }
+  else { eng.innerHTML = "Voz: <b>no disponible aquí</b>"; eng.classList.add("off"); eng.title = "Usa Chrome, Edge o Safari para el modo voz. Los modos automático y manual funcionan en cualquier navegador."; }
+}
+function voiceStart() {
+  if (voice.kind === "claude") {
+    voice.d.start({ language: S.lang }).catch(err => {
+      const c = err && err.code;
+      if (c === "unavailable") return voice.d.start().catch(() => { setStatus("err", "Voz no disponible"); pause(true); });
+      if (c === "not_granted") { setStatus("err", "Micrófono bloqueado"); toast("Permite el micrófono para que el texto siga tu voz."); }
+      else if (c !== "stopped") setStatus("err", "No pude abrir el micrófono");
+      pause(true);
+    });
+    return true;
+  }
+  if (voice.kind === "native") {
+    voice.want = true;
+    const rec = new voice.SR();
+    rec.lang = S.lang; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+    rec.onresult = (e) => {
+      let interim = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        if (r.isFinal) onFinal(r[0].transcript); else interim += " " + r[0].transcript;
+      }
+      if (interim) onPartial(interim);
+    };
+    rec.onerror = (e) => {
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+        voice.want = false; setStatus("err", "Micrófono bloqueado");
+        toast("Permite el micrófono en tu navegador para usar el modo voz."); pause(true);
+      }
+    };
+    rec.onend = () => { if (voice.want && voice.rec === rec) setTimeout(() => { if (voice.want && voice.rec === rec) { try { rec.start(); } catch {} } }, 120); };
+    voice.rec = rec;
+    try { rec.start(); } catch { }
+    return true;
+  }
+  toast("Este navegador no reconoce voz. Usa Chrome o Safari, o cambia a modo automático en Ajustes.");
+  return false;
+}
+function voiceStop() {
+  if (voice.kind === "claude" && voice.d && voice.d.active()) voice.d.stop().catch(() => {});
+  if (voice.kind === "native") { voice.want = false; try { voice.rec && voice.rec.stop(); } catch {} voice.rec = null; }
+}
+
+/* ---------------- Estado ---------------- */
+function setStatus(kind, text) { const c = $("status"); c.className = "chip" + (kind ? " " + kind : ""); $("statusText").textContent = text; }
+function updateStatus() {
+  const silent = performance.now() - lastHeard;
+  if (silent < 1600) setStatus("live", "Escuchando");
+  else setStatus("wait", "Te espero…");
+}
+const ICON_MIC = '<path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3z"/><path d="M18 11a6 6 0 0 1-12 0H4a8 8 0 0 0 7 7.9V21h2v-2.1A8 8 0 0 0 20 11z"/>';
+const ICON_PLAY = '<path d="M8 5v14l11-7z"/>';
+const ICON_PAUSE = '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>';
+function paintGo() {
+  const b = $("goBtn");
+  b.classList.toggle("auto", S.mode !== "voice");
+  b.setAttribute("aria-pressed", running);
+  b.setAttribute("aria-label", running ? "Pausar" : "Empezar");
+  $("goIcon").innerHTML = running ? ICON_PAUSE : (S.mode === "voice" ? ICON_MIC : ICON_PLAY);
+}
+function start() {
+  if (S.mode === "manual") { toast("En modo manual desliza el texto con el dedo, la rueda o las flechas."); return; }
+  if (S.mode === "voice" && !voiceStart()) return;   // micrófono primero, dentro del gesto
+  running = true; lastHeard = performance.now() - 2000;
+  if (pos >= words.length) jumpTo(0, true);
+  requestWake();
+  paintGo();
+  const begin = () => { counting = false; startedAt = performance.now(); lastStampPos = pos; lastStampT = elapsed(); setStatus(S.mode === "voice" ? "wait" : "live", S.mode === "voice" ? "Te espero…" : "Avanzando"); scheduleIdle(); };
+  if (S.countdownOn) {
+    counting = true; const cd = $("countdown"); cd.hidden = false; let n = 3; cd.textContent = n;
+    setStatus("wait", "Prepárate");
+    const tick = setInterval(() => { n--; if (!running) { clearInterval(tick); cd.hidden = true; counting = false; return; } if (n <= 0) { clearInterval(tick); cd.hidden = true; begin(); } else cd.textContent = n; }, 800);
+  } else begin();
+}
+function pause(fromEngine) {
+  if (running && !counting && startedAt) elapsedBefore += performance.now() - startedAt;
+  startedAt = 0; running = false; counting = false; $("countdown").hidden = true;
+  if (!fromEngine) voiceStop(); else if (voice.kind === "native") voiceStop();
+  paintGo(); showHud();
+  if (!$("status").classList.contains("err")) setStatus("", "En pausa");
+  releaseWake();
+}
+function finish() {
+  if (!running) return;
+  const secs = elapsed(); pause(false);
+  $("fTime").textContent = fmtTime(secs);
+  $("fWords").textContent = words.length;
+  const wpm = secs > 5 ? Math.round(words.length / (secs / 60)) : 0;
+  $("fWpm").textContent = wpm;
+  $("fNote").textContent = wpm ? (wpm > 170 ? "Vas rápido. Para video, entre 130 y 160 palabras por minuto se entiende mejor." : wpm < 110 ? "Ritmo pausado. Ideal para temas técnicos o tutoriales." : "Buen ritmo para video y redes.") : "";
+  $("fSrt").hidden = !words.some(w => w.t != null);
+  $("finish").hidden = false;
+}
+function buildSrt() {
+  const ts = (x) => { const ms = Math.max(0, Math.round(x * 1000)); const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60; return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},${String(ms % 1000).padStart(3, "0")}`; };
+  const timed = words.filter(w => w.t != null); const cues = []; let cur = [];
+  timed.forEach((w, i) => {
+    cur.push(w);
+    const nx = timed[i + 1];
+    if (!nx || cur.length >= 7 || /[.!?…:;]$/.test(w.raw) || (nx.t - w.t) > 1.2) { cues.push(cur); cur = []; }
+  });
+  return cues.map((c, i) => {
+    const start = c[0].t, nextStart = cues[i + 1] ? cues[i + 1][0].t : c[c.length - 1].t + 1.2;
+    let end = Math.max(start + 0.8, Math.min(nextStart, c[c.length - 1].t + 1.2)); if (cues[i + 1] && end > nextStart) end = Math.max(start + 0.05, nextStart);
+    return `${i + 1}\n${ts(start)} --> ${ts(end)}\n${c.map(w => w.raw).join(" ")}\n`;
+  }).join("\n");
+}
+$("fSrt").onclick = async () => {
+  const data = buildSrt(); const filename = (titleEl.value.trim() || "fluye").replace(/[^\p{L}\p{N} _-]/gu, "").slice(0, 60) + ".srt";
+  try {
+    const dl = window.claude && window.claude.use ? await window.claude.use("downloads") : null;
+    if (dl) { const r = await dl.save({ filename, data }); if (r && r.status === "saved") toast("Subtítulos guardados."); return; }
+  } catch (e) { if (e && e.code && e.code !== "unavailable") { toast("No se guardaron los subtítulos."); return; } }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], { type: "application/x-subrip" })); a.download = filename;
+  document.body.append(a); a.click(); a.remove(); toast("Subtítulos guardados en tus descargas.");
+};
+$("fAgain").onclick = () => { $("finish").hidden = true; elapsedBefore = 0; words.forEach(w => w.t = null); $("clock").textContent = "0:00"; jumpTo(0, true); };
+$("fClose").onclick = () => { $("finish").hidden = true; };
+
+let wake = null;
+async function requestWake() { try { if ("wakeLock" in navigator) wake = await navigator.wakeLock.request("screen"); } catch {} }
+function releaseWake() { try { wake && wake.release(); } catch {} wake = null; }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && running) requestWake(); });
+
+/* ---------------- HUD ---------------- */
+let idleT;
+function showHud() { P.classList.remove("idle"); scheduleIdle(); }
+function scheduleIdle() { clearTimeout(idleT); if (running && $("sheet").hidden) idleT = setTimeout(() => P.classList.add("idle"), 3000); }
+P.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") showHud(); });
+
+/* ---------------- Abrir / cerrar ---------------- */
+function openPrompter() {
+  buildText(scriptEl.value || " ");
+  if (!words.length) { toast("Escribe o pega un guion primero."); return; }
+  $("editor").hidden = true; P.hidden = false;
+  pos = anchor = 0; lastRendered = -1; elapsedBefore = 0; $("clock").textContent = "0:00";
+  setStatus("", S.mode === "voice" ? (voice.kind ? "Toca el micrófono" : "Voz no disponible") : "Listo");
+  applyLook(); paintWords(); paintGo(); showHud();
+  try { if (document.documentElement.requestFullscreen && matchMedia("(max-width: 900px)").matches) document.documentElement.requestFullscreen().catch(() => {}); } catch {}
+}
+function closePrompter() {
+  pause(false); stopCam();
+  P.hidden = true; $("editor").hidden = false; $("sheet").hidden = true; $("finish").hidden = true;
+  try { document.fullscreenElement && document.exitFullscreen().catch(() => {}); } catch {}
+}
+$("startBtn").onclick = openPrompter;
+$("exitBtn").onclick = closePrompter;
+$("goBtn").onclick = () => { running ? pause(false) : start(); };
+$("restartBtn").onclick = () => { elapsedBefore = 0; words.forEach(w => w.t = null); if (startedAt) startedAt = performance.now(); $("clock").textContent = "0:00"; jumpTo(0, false); };
+const setSize = (v) => { S.size = Math.max(22, Math.min(140, v)); saveS(); syncControls(); applyLook(); };
+$("smallerBtn").onclick = () => setSize(S.size - 6);
+$("biggerBtn").onclick = () => setSize(S.size + 6);
+$("mirrorBtn").onclick = () => { S.mirrorH = !S.mirrorH; saveS(); syncControls(); applyLook(); };
+$("settingsBtn").onclick = () => { $("sheet").hidden = !$("sheet").hidden; showHud(); };
+$("closeSheet").onclick = () => { $("sheet").hidden = true; scheduleIdle(); };
+window.addEventListener("resize", () => { if (!P.hidden) requestAnimationFrame(measure); });
+
+/* Tocar palabra para saltar; arrastrar para mover */
+let dragStartY = 0, dragY0 = 0, moved = false;
+stage.addEventListener("pointerdown", (e) => {
+  if (e.button && e.button !== 0) return;
+  showHud(); userDrag = true; moved = false; dragStartY = e.clientY; dragY0 = y;
+  stage.setPointerCapture(e.pointerId);
+});
+stage.addEventListener("pointermove", (e) => {
+  if (!userDrag) return;
+  let dy = e.clientY - dragStartY; if (S.mirrorV) dy = -dy;
+  if (Math.abs(dy) > 6) moved = true;
+  if (moved) { y = dragY0 + dy; yTarget = y; }
+});
+const endDrag = (e) => {
+  if (!userDrag) return; userDrag = false;
+  if (moved) { const p = posFromY(); pos = anchor = p; partialSeen = ""; paintWords(); if (S.mode !== "auto") setTargetFromPos(false); else yTarget = y; }
+  else {
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    if (el && el.classList && el.classList.contains("w")) { jumpTo(+el.dataset.i, false); }
+  }
+};
+stage.addEventListener("pointerup", endDrag);
+stage.addEventListener("pointercancel", endDrag);
+stage.addEventListener("wheel", (e) => {
+  e.preventDefault(); showHud();
+  const d = S.mirrorV ? e.deltaY : -e.deltaY;
+  y += d * 0.6; yTarget = y;
+  clearTimeout(stage._wt); stage._wt = setTimeout(() => { pos = anchor = posFromY(); paintWords(); if (S.mode !== "auto") setTargetFromPos(false); }, 160);
+}, { passive: false });
+
+function nudgeLines(n) {
+  if (S.mode === "auto") { yTarget -= n * S.size * S.leading; y = yTarget; pos = anchor = posFromY(); paintWords(); return; }
+  // salta n líneas
+  let i = Math.min(pos, words.length - 1), lines = 0, dir = Math.sign(n);
+  while (lines < Math.abs(n) && i + dir >= 0 && i + dir < words.length) { if (Math.abs(tops[i + dir] - tops[i]) > 2) lines++; i += dir; if (lines === Math.abs(n)) break; }
+  if (dir < 0) while (i > 0 && Math.abs(tops[i - 1] - tops[i]) < 2) i--;
+  jumpTo(i, false);
+}
+document.addEventListener("keydown", (e) => {
+  if (P.hidden) return;
+  if (e.target.matches && e.target.matches("input,select,textarea")) return;
+  const k = e.key;
+  if (k === " " || k === "Enter" || k === "b" || k === "B") { e.preventDefault(); running ? pause(false) : start(); }
+  else if (k === "ArrowDown" || k === "PageDown" || k === "ArrowRight") { e.preventDefault(); nudgeLines(k === "PageDown" ? 3 : 1); }
+  else if (k === "ArrowUp" || k === "PageUp" || k === "ArrowLeft") { e.preventDefault(); nudgeLines(k === "PageUp" ? -3 : -1); }
+  else if (k === "+" || k === "=") setSize(S.size + 4);
+  else if (k === "-" || k === "_") setSize(S.size - 4);
+  else if (k === "m" || k === "M") { S.mirrorH = !S.mirrorH; saveS(); syncControls(); applyLook(); }
+  else if (k === "Home") jumpTo(0, false);
+  else if (k === "Escape") { if (!$("sheet").hidden) $("sheet").hidden = true; else closePrompter(); }
+  showHud();
+});
+
+/* ---------------- Controles de ajustes ---------------- */
+const MODE_HELP = {
+  voice: "El texto avanza mientras hablas y se detiene cuando callas.",
+  auto: "Desplazamiento a velocidad constante, como un teleprompter clásico.",
+  manual: "Tú mueves el texto con el dedo, la rueda, las flechas o un clicker."
+};
+function syncControls() {
+  document.querySelectorAll("#modeSeg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === S.mode));
+  $("modeHelp").textContent = MODE_HELP[S.mode];
+  $("speedField").hidden = S.mode !== "auto";
+  $("lang").value = S.lang;
+  $("speed").value = S.speed; $("speedOut").textContent = S.speed;
+  $("size").value = S.size; $("sizeOut").textContent = S.size + " px";
+  $("margin").value = S.margin; $("marginOut").textContent = S.margin + "%";
+  $("leading").value = S.leading; $("leadingOut").textContent = (+S.leading).toFixed(2);
+  $("linePos").value = S.linePos; $("linePosOut").textContent = S.linePos + "%";
+  $("mirrorH").checked = S.mirrorH; $("mirrorV").checked = S.mirrorV; $("dimRead").checked = S.dimRead; $("countdownOn").checked = S.countdownOn;
+  document.querySelectorAll("#swatches button").forEach(b => b.setAttribute("aria-pressed", b.dataset.color === S.color));
+}
+document.querySelectorAll("#modeSeg button").forEach(b => b.onclick = () => {
+  if (running) pause(false);
+  S.mode = b.dataset.mode; saveS(); syncControls(); paintGo(); lastRendered = -1; paintWords();
+  setStatus("", S.mode === "voice" ? "Toca el micrófono" : S.mode === "auto" ? "Listo" : "Modo manual");
+  if (S.mode !== "auto") setTargetFromPos(false);
+});
+$("lang").onchange = (e) => { S.lang = e.target.value; saveS(); if (running && S.mode === "voice") { pause(false); toast("Idioma cambiado. Toca el micrófono para seguir."); } };
+[["speed", 1], ["size", 1], ["margin", 1], ["leading", 1], ["linePos", 1]].forEach(([id]) => {
+  $(id).addEventListener("input", (e) => { S[id] = +e.target.value; saveS(); syncControls(); applyLook(); });
+});
+["mirrorH", "mirrorV", "dimRead", "countdownOn"].forEach(id => $(id).onchange = (e) => { S[id] = e.target.checked; saveS(); applyLook(); syncControls(); });
+document.querySelectorAll("#swatches button").forEach(b => b.onclick = () => { S.color = b.dataset.color; saveS(); syncControls(); applyLook(); });
+syncControls();
+
+/* ---------------- Cámara y grabación ---------------- */
+let camStream = null, recorder = null, chunks = [];
+const camOK = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+if (!camOK || window.claude) $("camRow").hidden = true;
+$("camOn").onchange = async (e) => {
+  if (e.target.checked) {
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: true });
+      const v = $("cam"); v.srcObject = camStream; await v.play().catch(() => {});
+      P.classList.add("has-cam"); $("recBtn").hidden = false;
+    } catch (err) {
+      e.target.checked = false;
+      toast("No pude abrir la cámara. En la versión instalada en tu celular sí funciona; aquí puede estar bloqueada.");
+    }
+  } else stopCam();
+};
+function stopCam() {
+  if (recorder && recorder.state !== "inactive") recorder.stop();
+  if (camStream) camStream.getTracks().forEach(t => t.stop());
+  camStream = null; P.classList.remove("has-cam"); $("recBtn").hidden = true; $("camOn").checked = false;
+}
+$("recBtn").onclick = () => {
+  if (!camStream) return;
+  if (recorder && recorder.state === "recording") { recorder.stop(); return; }
+  chunks = [];
+  const types = ["video/mp4", "video/webm;codecs=vp9,opus", "video/webm"];
+  const mimeType = types.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || "";
+  try { recorder = new MediaRecorder(camStream, mimeType ? { mimeType } : undefined); } catch { toast("Tu navegador no permite grabar video aquí."); return; }
+  recorder.ondataavailable = (ev) => ev.data.size && chunks.push(ev.data);
+  recorder.onstop = () => {
+    $("recBtn").classList.remove("rec-on");
+    const blob = new Blob(chunks, { type: recorder.mimeType || "video/webm" });
+    const ext = (recorder.mimeType || "").includes("mp4") ? "mp4" : "webm";
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+    a.download = `fluye-toma-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.${ext}`;
+    document.body.append(a); a.click(); a.remove();
+    toast("Toma guardada en tus descargas.");
+  };
+  recorder.start(1000); $("recBtn").classList.add("rec-on");
+  if (!running) start();
+};
+
+/* ---------------- Utilidades ---------------- */
+let toastT;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3800); }
+
+initVoice();
+if ("serviceWorker" in navigator && location.protocol === "https:" && !window.claude) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+})();
+</script>
+</body></html>
