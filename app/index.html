@@ -112,6 +112,8 @@ button{cursor:pointer}
 .chip.live .dot{background:var(--live);box-shadow:0 0 0 0 var(--live);animation:pulse 1.4s infinite}
 .chip.wait .dot{background:var(--signal)}
 .chip.err .dot{background:var(--danger)}
+.heard{position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 62px);max-width:min(92vw,640px);font-size:13px;color:var(--muted);background:rgba(0,0,0,.35);border-radius:10px;padding:4px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:5;pointer-events:none}
+.heard b{color:var(--live);font-weight:700}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(79,209,165,.6)}70%{box-shadow:0 0 0 8px rgba(79,209,165,0)}100%{box-shadow:0 0 0 0 rgba(79,209,165,0)}}
 .hud-top .spacer{flex:1}
 .stat{font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted);white-space:nowrap}
@@ -213,6 +215,7 @@ select{background:var(--panel-2);border:1px solid var(--rule);border-radius:10px
   <div id="stage"><div id="text" lang="es"></div></div>
   <div class="readline" id="readline"></div>
   <div class="progress" id="progress"></div>
+  <div class="heard" id="heard" hidden></div>
 
   <div class="hud hud-top">
     <button class="ctl" id="exitBtn" title="Volver al editor (Esc)" aria-label="Volver al editor">
@@ -584,9 +587,10 @@ requestAnimationFrame(frame);
 const elapsed = () => (elapsedBefore + (running && !counting && startedAt ? (performance.now() - startedAt) : 0)) / 1000;
 
 /* ---------------- Voz ---------------- */
-let voice = { kind: null, d: null, rec: null, want: false };
+let voice = { kind: null, d: null, rec: null, want: false, why: "", heardAny: false, restarts: 0, netErr: 0, startedAt: 0 };
 let partialSeen = "";
 function onPartial(text) {
+  if (running && S.mode === "voice") { voice.heardAny = true; showHeard(text); }
   if (!running || counting || S.mode !== "voice") return;
   lastHeard = performance.now();
   const toks = tokenize(text); if (!toks.length) return;
@@ -594,6 +598,7 @@ function onPartial(text) {
   if (p > pos) { pos = p; setTargetFromPos(false); paintWords(); checkEnd(); }
 }
 function onFinal(text) {
+  if (running && S.mode === "voice") { voice.heardAny = true; showHeard(text); }
   if (!running || counting || S.mode !== "voice") return;
   lastHeard = performance.now();
   const p = align(tokenize(text), anchor);
@@ -625,10 +630,14 @@ async function initVoice() {
   } catch {}
   if (!voice.kind) {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SR) { voice.kind = "native"; voice.SR = SR; }
+    const ua = navigator.userAgent;
+    if (navigator.brave) voice.why = "Brave no trae reconocimiento de voz. Abre Fluye en Google Chrome o Microsoft Edge.";
+    else if (/OPR\/|Opera/.test(ua)) voice.why = "Opera no trae reconocimiento de voz. Abre Fluye en Google Chrome o Microsoft Edge.";
+    else if (/Firefox\//.test(ua)) voice.why = "Firefox no trae reconocimiento de voz. Abre Fluye en Google Chrome o Microsoft Edge.";
+    else if (SR) { voice.kind = "native"; voice.SR = SR; }
   }
   if (voice.kind) { eng.innerHTML = "Voz: <b>lista</b>"; eng.classList.remove("off"); }
-  else { eng.innerHTML = "Voz: <b>no disponible aquí</b>"; eng.classList.add("off"); eng.title = "Usa Chrome, Edge o Safari para el modo voz. Los modos automático y manual funcionan en cualquier navegador."; }
+  else { eng.innerHTML = "Voz: <b>no disponible aquí</b>"; eng.classList.add("off"); eng.title = voice.why || "Usa Chrome, Edge o Safari para el modo voz. Los modos automático y manual funcionan en cualquier navegador."; }
 }
 function voiceStart() {
   if (voice.kind === "claude") {
@@ -642,7 +651,7 @@ function voiceStart() {
     return true;
   }
   if (voice.kind === "native") {
-    voice.want = true;
+    voice.want = true; voice.restarts = 0; voice.netErr = 0;
     const rec = new voice.SR();
     rec.lang = S.lang; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
     rec.onresult = (e) => {
@@ -654,18 +663,37 @@ function voiceStart() {
       if (interim) onPartial(interim);
     };
     rec.onerror = (e) => {
-      if (e.error === "not-allowed" || e.error === "service-not-allowed") {
-        voice.want = false; setStatus("err", "Micrófono bloqueado");
-        toast("Permite el micrófono en tu navegador para usar el modo voz."); pause(true);
-      }
+      const why = {
+        "not-allowed": ["Micrófono bloqueado", "Tu navegador no deja usar el micrófono. Haz clic en el candado junto a la dirección de la página, pon Micrófono en Permitir y vuelve a tocar el micrófono."],
+        "service-not-allowed": ["Voz no disponible", "Tu navegador no deja usar su reconocimiento de voz aquí. Abre Fluye en Google Chrome o Microsoft Edge."],
+        "audio-capture": ["No hay micrófono", "No encuentro tu micrófono. Revisa que esté conectado y que sea el elegido en tu navegador (candado junto a la dirección, Micrófono)."],
+        "network": ["Voz sin conexión", "El reconocimiento de voz de tu navegador no responde. Revisa tu internet y usa Google Chrome o Microsoft Edge (Brave, Opera y otros no lo traen)."],
+        "language-not-supported": ["Idioma no disponible", "Tu navegador no reconoce el idioma elegido. Prueba otro español en Ajustes, Idioma de tu voz."],
+      }[e.error];
+      if (why && (e.error !== "network" || ++voice.netErr >= 2 || !voice.heardAny)) voiceFail(why[0], why[1]);
     };
-    rec.onend = () => { if (voice.want && voice.rec === rec) setTimeout(() => { if (voice.want && voice.rec === rec) { try { rec.start(); } catch {} } }, 120); };
+    rec.onresult = ((orig) => (e) => { voice.heardAny = true; voice.restarts = 0; orig(e); })(rec.onresult);
+    rec.onend = () => {
+      if (!(voice.want && voice.rec === rec)) return;
+      if (++voice.restarts > 8 && !voice.heardAny) return voiceFail("No te oigo", "El reconocimiento de voz se cierra solo y no me llega nada. Revisa el micrófono y usa Google Chrome o Microsoft Edge.");
+      setTimeout(() => { if (voice.want && voice.rec === rec) { try { rec.start(); } catch {} } }, 120);
+    };
     voice.rec = rec;
     try { rec.start(); } catch { }
     return true;
   }
-  toast("Este navegador no reconoce voz. Usa Chrome o Safari, o cambia a modo automático en Ajustes.");
+  setStatus("err", "Voz no disponible");
+  toast((voice.why || "Este navegador no reconoce voz. Usa Google Chrome, Microsoft Edge o Safari.") + " También puedes usar el modo automático en Ajustes.", 9000);
   return false;
+}
+function voiceFail(status, msg) {
+  voice.want = false; setStatus("err", status); toast(msg, 12000); pause(true);
+}
+function showHeard(text) {
+  const h = $("heard"); if (!h) return;
+  const t = text.trim().split(/\s+/).slice(-9).join(" ");
+  if (!t) return;
+  h.innerHTML = "<b>Oigo:</b> "; h.append(t); h.hidden = false;
 }
 function voiceStop() {
   if (voice.kind === "claude" && voice.d && voice.d.active()) voice.d.stop().catch(() => {});
@@ -676,7 +704,8 @@ function voiceStop() {
 function setStatus(kind, text) { const c = $("status"); c.className = "chip" + (kind ? " " + kind : ""); $("statusText").textContent = text; }
 function updateStatus() {
   const silent = performance.now() - lastHeard;
-  if (silent < 1600) setStatus("live", "Escuchando");
+  if (!voice.heardAny && startedAt && performance.now() - startedAt > 8000) setStatus("err", "No te oigo");
+  else if (silent < 1600) setStatus("live", "Escuchando");
   else setStatus("wait", "Te espero…");
 }
 const ICON_MIC = '<path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3z"/><path d="M18 11a6 6 0 0 1-12 0H4a8 8 0 0 0 7 7.9V21h2v-2.1A8 8 0 0 0 20 11z"/>';
@@ -692,11 +721,14 @@ function paintGo() {
 function start() {
   if (S.mode === "manual") { toast("En modo manual desliza el texto con el dedo, la rueda o las flechas."); return; }
   if (S.mode === "voice" && !voiceStart()) return;   // micrófono primero, dentro del gesto
-  running = true; lastHeard = performance.now() - 2000;
+  running = true; lastHeard = performance.now() - 2000; voice.heardAny = false;
   if (pos >= words.length) jumpTo(0, true);
   requestWake();
   paintGo();
-  const begin = () => { counting = false; startedAt = performance.now(); lastStampPos = pos; lastStampT = elapsed(); setStatus(S.mode === "voice" ? "wait" : "live", S.mode === "voice" ? "Te espero…" : "Avanzando"); scheduleIdle(); };
+  const begin = () => { counting = false; startedAt = performance.now(); lastStampPos = pos; lastStampT = elapsed(); setStatus(S.mode === "voice" ? "wait" : "live", S.mode === "voice" ? "Te espero…" : "Avanzando"); scheduleIdle();
+    if (S.mode === "voice") { const t0 = startedAt; setTimeout(() => {
+      if (running && startedAt === t0 && S.mode === "voice" && !voice.heardAny) { setStatus("err", "No te oigo"); toast("Llevo 8 segundos sin oírte. Revisa que tu navegador tenga permiso del micrófono (candado junto a la dirección) y que esté elegido el micrófono correcto. Funciona en Google Chrome y Microsoft Edge.", 12000); }
+    }, 8000); } };
   if (S.countdownOn) {
     counting = true; const cd = $("countdown"); cd.hidden = false; let n = 3; cd.textContent = n;
     setStatus("wait", "Prepárate");
@@ -771,7 +803,7 @@ function openPrompter() {
 }
 function closePrompter() {
   pause(false); stopCam();
-  P.hidden = true; $("editor").hidden = false; $("sheet").hidden = true; $("finish").hidden = true;
+  $("heard").hidden = true; P.hidden = true; $("editor").hidden = false; $("sheet").hidden = true; $("finish").hidden = true;
   try { document.fullscreenElement && document.exitFullscreen().catch(() => {}); } catch {}
 }
 $("startBtn").onclick = openPrompter;
@@ -916,7 +948,7 @@ $("recBtn").onclick = () => {
 
 /* ---------------- Utilidades ---------------- */
 let toastT;
-function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3800); }
+function toast(msg, ms) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, ms || 3800); }
 
 initVoice();
 if ("serviceWorker" in navigator && location.protocol === "https:" && !window.claude) {

@@ -268,7 +268,7 @@ footer{padding-block:36px 48px;color:var(--muted);font-size:14px;display:flex;ga
 (() => {
   /* Pega aquí el enlace de tu Google Form cuando lo tengas */
   const FORM_URL = "https://forms.gle/eLEZNUieeCPJiuWz5";
-  /* Enlace público de la beta web. Vacío: los botones de "probar" llevan al formulario. */
+  /* Enlace público de la beta web (en el sitio de GitHub se cambia a "app/"). Vacío: los botones llevan al formulario. */
   const BETA_URL = "app/";
   document.querySelectorAll(".js-try").forEach(a => { const u = BETA_URL || FORM_URL; if (u) { a.href = u; a.target = "_blank"; a.rel = "noopener"; } });
 
