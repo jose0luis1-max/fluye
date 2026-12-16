@@ -1,0 +1,17 @@
+:root{--stage:#11121E;--panel:#1A1C2C;--rule:#2E3150;--paper:#F2F0EB;--muted:#9A9EB8;--signal:#FFB547;--signal-ink:#2A1A00;--live:#4FD1A5;
+--f-display:"Bricolage Grotesque","Avenir Next","Segoe UI",system-ui,sans-serif;--f-body:"Atkinson Hyperlegible","Segoe UI",system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--stage);color:var(--paper);font-family:var(--f-body);font-size:18px;line-height:1.65;-webkit-font-smoothing:antialiased}
+a{color:var(--signal)}.wrap{max-width:720px;margin:0 auto;padding:0 20px}
+nav{display:flex;align-items:center;gap:12px;padding:18px 0;border-bottom:1px solid var(--rule);margin-bottom:40px}
+nav .logo{font-family:var(--f-display);font-weight:800;font-size:22px;color:var(--paper);text-decoration:none}nav .sp{flex:1}
+nav a.l{color:var(--muted);text-decoration:none;font-size:15px}
+.btn{display:inline-block;border-radius:12px;padding:12px 20px;font-weight:700;text-decoration:none;background:var(--signal);color:var(--signal-ink)}
+.btn.s{padding:8px 14px;font-size:15px}
+h1,h2,h3{font-family:var(--f-display);letter-spacing:-.02em;line-height:1.12;text-wrap:balance}
+h1{font-size:clamp(32px,6vw,48px);margin:0 0 12px}h2{font-size:28px;margin:44px 0 10px}h3{font-size:21px;margin:28px 0 6px}
+.meta{color:var(--muted);font-size:15px;margin-bottom:28px}.lede{font-size:20px;color:var(--muted)}
+li{margin:6px 0}table{width:100%;border-collapse:collapse;font-size:16px;margin:16px 0}td,th{border-bottom:1px solid var(--rule);padding:8px 6px;text-align:left;vertical-align:top}
+.cta{background:var(--panel);border:1px solid var(--rule);border-radius:16px;padding:24px;margin:44px 0}
+.cta p{margin:0 0 14px}.cards a{display:block;background:var(--panel);border:1px solid var(--rule);border-radius:14px;padding:18px;margin:14px 0;text-decoration:none;color:var(--paper)}
+.cards a span{display:block;color:var(--muted);font-size:16px;margin-top:4px}
+footer{color:var(--muted);font-size:14px;border-top:1px solid var(--rule);margin-top:60px;padding:24px 0 40px}
