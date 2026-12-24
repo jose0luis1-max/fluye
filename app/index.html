@@ -433,9 +433,11 @@ const store = {
 /* ---------------- Fluye Pro ----------------
    La venta se prende sola al poner los enlaces de pago de Whop y la dirección del portero.
    Mientras estén vacíos no hay límite: todo sigue abierto como en la beta. */
-const PRO = { buy: { year: "", month: "" }, api: "", demoKey: "" };
+const PRO = { buy: { year: "", month: "" }, api: "https://claves.usafluye.com", demoKey: "" };
 const FREE_VOICE = 3, DAY = 864e5, GRACE = 7 * DAY;
-const selling = () => !!(PRO.buy.year || PRO.buy.month);
+/* Con #prueba al final de la dirección se ve Fluye Pro como si ya estuviera a la venta, para probar una clave real. */
+const testing = location.hash === "#prueba";
+const selling = () => testing || !!(PRO.buy.year || PRO.buy.month);
 let lic = store.get("pro", null), voiceUsed = store.get("voiceUsed", []);
 if (!Array.isArray(voiceUsed)) voiceUsed = [];
 const licensed = () => !!(lic && lic.key && Date.now() - lic.checkedAt < GRACE);
