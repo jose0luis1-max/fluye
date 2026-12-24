@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#11121E"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Fluye">
-<meta name="description" content="Fluye, el teleprompter que sigue tu voz.">
+<meta name="description" content="Fluye, el teleprompter que te espera.">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-512.png">
 <style>:root{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 </head><body>
@@ -29,6 +29,7 @@
   --f-body:"Atkinson Hyperlegible", "Segoe UI", system-ui, -apple-system, sans-serif;
   color-scheme:dark;
 }
+*,*::before,*::after{box-sizing:border-box}
 html,body{height:100%}
 body{background:var(--stage);color:var(--paper);font-family:var(--f-body);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -157,18 +158,57 @@ select{background:var(--panel-2);border:1px solid var(--rule);border-radius:10px
 .finish-stats div{background:var(--panel-2);border-radius:12px;padding:10px 4px}
 .finish-stats b{display:block;font-family:var(--f-display);font-size:22px;font-variant-numeric:tabular-nums}
 .finish-stats span{font-size:12px;color:var(--muted)}
+
+/* ---------- Fluye Pro ---------- */
+.pro-btn{border:1px solid var(--signal);background:transparent;color:var(--signal);border-radius:999px;padding:6px 14px;font-weight:700;font-size:14px;min-height:36px}
+.pro-btn:hover{background:rgba(255,181,71,.12)}
+.pro-btn.on{background:var(--signal);color:var(--signal-ink)}
+#pro{position:fixed;inset:0;z-index:40;background:var(--stage);overflow-y:auto;overscroll-behavior:contain}
+.pro-in{max-width:980px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 16px) max(18px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 40px) max(18px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:22px}
+.pro-top{display:flex;justify-content:space-between;align-items:center}
+.pro-cols{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:40px;align-items:start}
+@media (max-width:760px){.pro-cols{grid-template-columns:minmax(0,1fr);gap:26px}}
+.pro-pitch{display:flex;flex-direction:column;gap:18px}
+#pro h2{font-family:var(--f-display);font-weight:800;font-size:clamp(30px,5.4vw,46px);line-height:1.04;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.pro-sub{font-size:17px;color:var(--muted);margin:0;max-width:46ch}
+.pro-tab{width:100%;border-collapse:collapse;font-size:16px}
+.pro-tab th,.pro-tab td{padding:11px 8px;border-bottom:1px solid var(--rule);text-align:center}
+.pro-tab th:first-child,.pro-tab td:first-child{text-align:left;padding-left:0;font-weight:400}
+.pro-tab thead th{color:var(--muted);font-size:14px;font-weight:700}
+.pro-tab td:nth-child(2){color:var(--muted)}
+.pro-tab td:last-child,.pro-tab thead th:last-child{color:var(--signal);font-weight:700}
+.pro-box{background:var(--panel);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.plan{display:flex;align-items:center;gap:12px;border:2px solid var(--rule);border-radius:14px;padding:14px;background:transparent;text-align:left;width:100%;min-height:72px}
+.plan i{width:20px;height:20px;border-radius:50%;border:2px solid var(--muted);flex:none}
+.plan span{flex:1;min-width:0}
+.plan small{display:block;color:var(--muted);font-size:14px}
+.plan strong{font-family:var(--f-display);font-size:25px;font-variant-numeric:tabular-nums;text-align:right;line-height:1.1}
+.plan strong small{font-family:var(--f-body);font-weight:400;font-size:13px}
+.plan[aria-checked="true"]{border-color:var(--signal);background:rgba(255,181,71,.08)}
+.plan[aria-checked="true"] i{border:6px solid var(--signal)}
+.pro-box .btn{justify-content:center;min-height:48px;text-decoration:none;color:inherit}
+.pro-box .btn.primary{color:var(--signal-ink)}
+.pro-box .btn[aria-disabled="true"]{background:var(--panel-2);border-color:var(--rule);color:var(--muted);pointer-events:none}
+.pro-key{display:flex;gap:8px;flex-wrap:wrap}
+.pro-key input{flex:1 1 180px;min-width:0;background:var(--stage);border:1px solid var(--rule);border-radius:12px;padding:12px;font-size:16px;min-height:48px}
+.pro-note{font-size:14px;color:var(--muted);margin:0}
+.pro-msg{font-size:15px;margin:0;color:var(--danger)}
+.pro-msg.ok{color:var(--live)}
+.pro-ok{display:flex;align-items:center;gap:10px;font-family:var(--f-display);font-weight:700;font-size:22px}
+.pro-ok i{width:12px;height:12px;border-radius:50%;background:var(--live)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 
 <div id="editor">
   <header class="brand">
     <div class="logo" aria-label="Fluye">
-      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#FFB547"/><path d="M8 12h18M8 17h13M8 22h8" stroke="#2A1A00" stroke-width="3" stroke-linecap="round"/><circle cx="25" cy="22" r="3" fill="#2A1A00"/></svg>
+      <img src="data:image/webp;base64,UklGRhAKAABXRUJQVlA4WAoAAAAQAAAAZQAAZQAAQUxQSEMCAAARoATJtmnbGmvN/Wzbtm3bbqn33rdt27Zt27Zt21xzzfF5EWee3kdETAAqHgv8uUHHHoMnjCvJ8WN7d2sWAUAEVR4FqDlmuwsffufrH35lqf70/UfPXbvfrMZAjFUkQJ+DXqaTH505AZBQBTGg52k/kZY0m5mVjJllTZnktWOAWCkBdviWTJlOWjLmw+tAKiFoexOZjJ6q8dFekAoJBr3BZPQ28eMJkAoIBn/CRIeV34+H/E1Epw+odFn5aU/Evwix9uNMdFr5TL0Y/iQ4loluJ54CASCYQDW/mDgVAkR5kErHlU/WiCiwhErXlctRxHCveWcPhYgB2ei86UBgdybvEvcF7qN6p7w/tP+a5p3xy7azaXTfOHtrqn/KbY4tD8dcUB4uvYXZv8w77iwTd/zvv3+iuLNMXEYtB3eeXQ6UVxxcHk7cWB52mkHzz7i4/Vc074w/9sADVO8ynylwEJN3yY4DxjN7lzkNoXjO1Ldsb9UJBTbRucS9UYRQ9y3Lnln+slWIEGxg8ixxJwgQotxP9Uv5Qq0YAET0/i5nr0x1NAR/FqxhMqd+5TYQ/HWBnZjMpV95Agr8fYE9mLM/lnhhkFABCLYmkzdKHhNiQIUF899nVk+y8ufNEAIqWaDtuWRW88FUyfuHQwIqLcCM20nmpNnMSsTMLGtSkk+vjRBUZYjAtPM+oYvfXb+qBhBRxRKAprP3vv6FD779MZfGrz98/9FLtx25vD0AQTWKAEDRpEvPkePHleCEgT26N6sBAFECKg4AVlA4IKYHAACwJQCdASpmAGYAPj0Yi0OiIaEViPacIAPEtTa/q1N188Ppf5P/jp811mfoX4M/JvqpjwdYv7P+tflh7xP7z9on078wD9F/9R1MvMJ/Lf7j/z/9F71H+N/UD3i+gB/Nv8t1k/oAfrZ6aP7Y/Bt+3H7Ne0JdIuXY317V1Pu11aZF/T/Q/0F/UvsCfqr1mfQ9/aACaQpzlDEEwlXWEcvSzTjTjjGE5wtAdMbgIzkvsfxyEEgrrEinRYhP4ABijNgq9vrBK7O9fEeMfXJALvzuAPIgndQgMZ+/zhDMY8Qz3293fo3PxHcBqrstEv6hYHQB+tUwkVQvE0MqU+0Z+I6a6r+x+B1lTZxFKLerGAu9b2RqVe1TgcD3LfLcc9oXKVQdI7RbCfYy3ARij+egmx7TdaUKROyPbpSoAP77piSushS88Rw7zXctZbzY/dSyC5WJ5bJ8yaaeGzbLCCwz5MNmMp+AeDY7TERX0cjzwrx/ci2jQtlExhAsRTQ9x6inOnx4BLr8m3cvXqTf5NvwJxNTlbJ1Vsv5/x2ayfXz0PXNVfN2Daq+mmyg7lz5TzzyMpondf7ZEynnSTCOBeTcQb9wuRbrK7LOsIGfJJEK2SZL6kAARC0RkVYaiWYNiZD8ypwD3y0C1dYfXlzIf1QnwTDx5SbqMjpyRiysuAPf72YqogWBrqtFLOZPLMvbhRBaU/WDWO9mh8Go6Bc5Xablt7rFSfjwCnn2DnJ+9f6WZteLMURf5e9+i33r8FP/lAjsfh5Hrel96L9suKQKgS7yl3LTlZXJXAzU3xzqqr223Fr4u3EBIm2bhDc3nn8l/6u5R/9nH/+/ou1zPybvtZ5G6tZxTG5n/Ol9gr7HwTTuXaq/E5qqUGXyQLGKtpNRRGT4jCD6Vt9KVa3a9ScYUyiGcKQlks0mkvHnAQR3YLhvHIvl7Rs73rxQ1OYgQAfOWzgVFgNYPtuI6n6xroWzr6+kv5aZj4Eh35sUnzg7xMH8vHeKCa6phvXaZn/uhN2Xv5zHR1S63Cbxb2r5fRsiEb2nJ1Et5PdfmyKfwBZRYH+sXVB/5cfegoVE/Vdtaq5P+9+dJCbzw2zWj8ES4gNrzj18vk8pXhVxFYN937Xh6twcdPYUq8AMW1Pl+PuXZo9363zhDGaxPf5aSprjz5ebxACilWnjOpwEscRR50/I0GmvFTyIAHCT7j3we3Tc51GdKurPGLOEbDiJudX/Usu6af1lpl2eZNj/akf/2weu7CUq4b5lnx8RlnuK35OXdjLggyn0FzmdHI62pdswcTTtBSWYN/PImor6Ec7fc6zybKsLntt2CLvxdYcDDkWOkIRFL0fliM2FufVZmlGN6UwOQiwn8X7iR/QytL6m5RrmlxbcysncVkp1/9pb2zIEztdix/684u6KWI3/Ffs6QCOIahhfzc5JkhvLuCpHGaOr90zdsa1h3L9cNcturAj41chKPt5uh6XmEUht4ZHPGIFtVo/pdG7LBPLT+GUyrA+kp1mSjNZRpHfYsDXDsS8ajSpJT12JUWWW1RmEqIdvntNdN7LYFdqjki2czvy7etSSSmEP5XlBYjjbA1JHn2kbUDlzmSn4DwmFTjqRjikPYc+8Cj+EABhaln97UBjoSNm0xmoLKETbVsj5TUFQdRh9SGfHSzaBanw2nt3fmvVf5ImQe1sPUcKngcXZ4mM/owFj4KmzoOAYmag0e7wVjwqi5N+XX/a4X+6iIwjhRKFmCTQm8WPfe2bZoVVnZ1D2MUivZh3IHVTAzJLqEAWjaM00XZq4gS5Pg4Zwp1vyqQSHQKeh+viWrBDrdpit4l+brI6D0cub+JPBsGQA+dUviNFP/oTdPa8tFve9s0/1cjJUnok3EBuosafzyasFWO73tDddULMWys9WPJsiZqPHf3u8797hRqUhIqPzYt9LBaVLpjHuXnHN2h453am9OfA+jVmOIsfj8vFf5zrFWFnN0EpAtm7yqq/tKAodDFnw4G5O2cq36Tj1BD7v45IIQagJVyU8EvddZj0q9pa6nJwdzbc8DY0VLS3XNTIyBYC42eDea1Dbrw3JEwS/THyyBPnbqk+1qGsKF7PGusXKSQkx8oNNZx4Fk7W5W8TIaVRaEVK4pg60WALDOO9F8jqvxI5vX4R1fPtd8J/9p4jLL6y6YC6IZJAoHuEgFBZRjzIi1Xweqxr3soZlTYWXE+zYKjf5i+t8hG1groBWH0JkhImSpn9kN6ZGIxAJTDIZaLzI655SHvsWihTO3XO2jYcy3XI3i5PyLzTw+gw1U3Rp2Wy9vtei79fxifvxVsGCnO/h5PhbeETC0j+GNPwxN0qMrT4/beR3lM4l0MjnweGvcFFKstjTb+H/zLWpuPufnG2zVt2a/j2v0KFH2jN9R8bh7X12j8KMseYPdq8HGypB+Fgi+Li9Y4ZryvSUNjb3X31H3lL/XQ8s9APuSwkW3kw+IrLjenSocW+RF+F5Cl4KWQ7nwc0dolPNRgVZAI0Mvp9LiHjGEq119be+ZgVe6UcXJT/lbbtx2viNKO36GHYp13sXy2WaJRvu+XSNZbx+16edO1VcHqMENQAfRMqrHPZtQT+XYAUCnKR7/7CP7xnYpQ4LCuAAAA==" width="34" height="34" alt="" style="flex:none">
       Fluye
     </div>
-    <span class="tagline">El teleprompter que sigue tu voz</span>
+    <span class="tagline">El teleprompter que te espera</span>
     <span class="spacer"></span>
     <span class="engine" id="engine">Voz: <b>buscando…</b></span>
+    <button class="pro-btn" id="proBtn">Fluye Pro</button>
   </header>
 
   <div class="layout">
@@ -310,6 +350,7 @@ select{background:var(--panel-2);border:1px solid var(--rule);border-radius:10px
     <label class="switch"><span>Atenuar lo que ya leíste</span><input type="checkbox" id="dimRead"></label>
     <label class="switch"><span>Cuenta regresiva 3, 2, 1</span><input type="checkbox" id="countdownOn"></label>
     <label class="switch" id="camRow"><span>Cámara de fondo y grabación</span><input type="checkbox" id="camOn"></label>
+    <button class="btn" id="proBtn2" style="justify-content:center">Fluye Pro</button>
     <p class="small">Atajos: Espacio inicia o pausa, flechas y Re Pág/Av Pág mueven el texto, + y − cambian la letra, M espejo, Esc sale. Funcionan con la mayoría de los clickers Bluetooth.</p>
   </aside>
 
@@ -331,6 +372,53 @@ select{background:var(--panel-2);border:1px solid var(--rule);border-radius:10px
   </div>
 </section>
 
+<section id="pro" hidden role="dialog" aria-modal="true" aria-labelledby="proTitle">
+  <div class="pro-in">
+    <div class="pro-top">
+      <div class="logo" style="white-space:nowrap">Fluye Pro</div>
+      <button class="icon-btn" id="proClose" aria-label="Cerrar" style="width:44px;height:44px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="pro-cols">
+      <div class="pro-pitch">
+        <h2 id="proTitle"></h2>
+        <p class="pro-sub" id="proSub"></p>
+        <table class="pro-tab">
+          <thead><tr><th></th><th>Gratis</th><th>Pro</th></tr></thead>
+          <tbody>
+            <tr><td>El texto sigue tu voz</td><td>3 guiones</td><td>Sin límite</td></tr>
+            <tr><td>Modo automático y manual</td><td>Sin límite</td><td>Sin límite</td></tr>
+            <tr><td>Espejo, notas y clicker</td><td>Sí</td><td>Sí</td></tr>
+            <tr><td>Grabar con la cámara</td><td>No</td><td>Sí</td></tr>
+            <tr><td>Subtítulos .srt</td><td>No</td><td>Sí</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pro-box" id="proSell">
+        <div role="radiogroup" aria-label="Plan" style="display:flex;flex-direction:column;gap:10px">
+          <button class="plan" role="radio" data-plan="year" aria-checked="true"><i></i><span><b>Anual</b><small>Unos $67 al mes. Ahorras $389 al año.</small></span><strong>$799<small>MXN al año</small></strong></button>
+          <button class="plan" role="radio" data-plan="month" aria-checked="false"><i></i><span><b>Mensual</b><small>Lo cancelas cuando quieras.</small></span><strong>$99<small>MXN al mes</small></strong></button>
+        </div>
+        <a class="btn primary" id="proBuy" target="_blank" rel="noopener">Conseguir Fluye Pro</a>
+        <p class="pro-note" id="proPriceNote"></p>
+        <form id="proForm" style="display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--rule);padding-top:14px">
+          <label for="proKey"><b>Ya tengo mi clave</b></label>
+          <div class="pro-key"><input id="proKey" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Pega aquí tu clave"><button class="btn" id="proGo" type="submit">Activar</button></div>
+          <p class="pro-note">La encuentras en tu compra de Whop. Sirve en 2 dispositivos.</p>
+        </form>
+        <p class="pro-msg" id="proMsg" role="status" hidden></p>
+      </div>
+      <div class="pro-box" id="proActive" hidden>
+        <div class="pro-ok"><i></i>Fluye Pro está activo</div>
+        <p class="pro-note" id="proUntil"></p>
+        <a class="btn" id="proManage" target="_blank" rel="noopener" hidden>Ver mi suscripción en Whop</a>
+        <button class="btn" id="proLeave">Quitar Pro de este dispositivo</button>
+        <p class="pro-note">Quitarlo aquí no cancela tu suscripción. Solo libera un lugar para usar tu clave en otro dispositivo.</p>
+        <p class="pro-msg" id="proMsg2" role="status" hidden></p>
+      </div>
+    </div>
+  </div>
+</section>
+
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -341,6 +429,31 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem("fluye:" + k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem("fluye:" + k, JSON.stringify(v)); } catch {} }
 };
+
+/* ---------------- Fluye Pro ----------------
+   La venta se prende sola al poner los enlaces de pago de Whop y la dirección del portero.
+   Mientras estén vacíos no hay límite: todo sigue abierto como en la beta. */
+const PRO = { buy: { year: "", month: "" }, api: "", demoKey: "" };
+const FREE_VOICE = 3, DAY = 864e5, GRACE = 7 * DAY;
+const selling = () => !!(PRO.buy.year || PRO.buy.month);
+let lic = store.get("pro", null), voiceUsed = store.get("voiceUsed", []);
+if (!Array.isArray(voiceUsed)) voiceUsed = [];
+const licensed = () => !!(lic && lic.key && Date.now() - lic.checkedAt < GRACE);
+const isPro = () => !selling() || licensed();
+/* Un guion es "el mismo" si conserva al menos la mitad de sus palabras: corregirlo no gasta otro. */
+const fingerprint = (t) => [...new Set(tokenize(t.replace(/\[[^\]]*\]/g, " ")).filter(w => w.length > 3))].slice(0, 500);
+function alike(a, b) { if (!a.length || !b.length) return a.length === b.length; const s = new Set(b); let n = 0; a.forEach(w => { if (s.has(w)) n++; }); return 2 * n / (a.length + b.length) >= 0.5; }
+const isSample = (fp) => alike(fp, fingerprint(SAMPLE.body));
+const slotOf = (fp) => voiceUsed.findIndex(u => alike(fp, u));
+const voiceLeft = () => isPro() ? null : Math.max(0, FREE_VOICE - voiceUsed.length);
+function canVoice() { if (isPro()) return true; const fp = fingerprint(scriptEl.value); return isSample(fp) || slotOf(fp) >= 0 || voiceUsed.length < FREE_VOICE; }
+/* Se cuenta hasta que de verdad oímos la voz, para no gastar un guion por un micrófono bloqueado. */
+function countVoice() {
+  if (isPro()) return;
+  const fp = fingerprint(scriptEl.value); if (isSample(fp)) return;
+  const i = slotOf(fp); if (i >= 0) voiceUsed[i] = fp; else voiceUsed.push(fp);
+  store.set("voiceUsed", voiceUsed); renderMeta();
+}
 
 /* ---------------- Guiones ---------------- */
 const SAMPLE = {
@@ -374,7 +487,8 @@ function fmtTime(sec) { sec = Math.max(0, Math.round(sec)); return Math.floor(se
 function renderMeta() {
   const n = countWords(scriptEl.value);
   const sec = n / 140 * 60;
-  $("meta").innerHTML = `<span><b>${n.toLocaleString("es-MX")}</b> palabras</span><span>Duración aprox. <b>${fmtTime(sec)}</b> a 140 palabras/min</span>`;
+  const left = voiceLeft();
+  $("meta").innerHTML = `<span><b>${n.toLocaleString("es-MX")}</b> palabras</span><span>Duración aprox. <b>${fmtTime(sec)}</b> a 140 palabras/min</span>` + (left == null ? "" : `<span>Voz gratis: ${left === 1 ? "te queda <b>1</b> guion" : `te quedan <b>${left}</b> guiones`}</span>`);
 }
 function renderLib() {
   const ul = $("libList"); ul.innerHTML = "";
@@ -527,13 +641,14 @@ function posFromY() {
   while (ans > 0 && Math.abs(tops[ans - 1] - tops[ans]) < 2) ans--;
   return ans;
 }
-let lastStampPos = 0, lastStampT = 0;
+let lastStampPos = 0, lastStampT = 0, recorder = null, recT0 = 0;
 function stampTimes() {
   if (!running || counting || !startedAt) return;
   const now = elapsed();
   if (pos > lastStampPos) {
     const n = pos - lastStampPos, from = Math.max(lastStampT, now - n * 0.45);
-    for (let k = 0; k < n; k++) { const w = words[lastStampPos + k]; if (w && w.t == null) w.t = from + (now - from) * (k / n); }
+    const shift = recT0 && recorder && recorder.state === "recording" ? (performance.now() - recT0) / 1000 - now : null;
+    for (let k = 0; k < n; k++) { const w = words[lastStampPos + k]; if (w && w.t == null) { w.t = from + (now - from) * (k / n); w.v = shift == null ? null : Math.max(0, w.t + shift); } }
   }
   lastStampPos = pos; lastStampT = now;
 }
@@ -590,7 +705,7 @@ const elapsed = () => (elapsedBefore + (running && !counting && startedAt ? (per
 let voice = { kind: null, d: null, rec: null, want: false, why: "", heardAny: false, restarts: 0, netErr: 0, startedAt: 0 };
 let partialSeen = "";
 function onPartial(text) {
-  if (running && S.mode === "voice") { voice.heardAny = true; showHeard(text); }
+  if (running && S.mode === "voice") { if (!voice.counted) { voice.counted = true; countVoice(); } voice.heardAny = true; showHeard(text); }
   if (!running || counting || S.mode !== "voice") return;
   lastHeard = performance.now();
   const toks = tokenize(text); if (!toks.length) return;
@@ -598,7 +713,7 @@ function onPartial(text) {
   if (p > pos) { pos = p; setTargetFromPos(false); paintWords(); checkEnd(); }
 }
 function onFinal(text) {
-  if (running && S.mode === "voice") { voice.heardAny = true; showHeard(text); }
+  if (running && S.mode === "voice") { if (!voice.counted) { voice.counted = true; countVoice(); } voice.heardAny = true; showHeard(text); }
   if (!running || counting || S.mode !== "voice") return;
   lastHeard = performance.now();
   const p = align(tokenize(text), anchor);
@@ -720,8 +835,9 @@ function paintGo() {
 }
 function start() {
   if (S.mode === "manual") { toast("En modo manual desliza el texto con el dedo, la rueda o las flechas."); return; }
+  if (S.mode === "voice" && !canVoice()) { openPro("voice"); return; }
   if (S.mode === "voice" && !voiceStart()) return;   // micrófono primero, dentro del gesto
-  running = true; lastHeard = performance.now() - 2000; voice.heardAny = false;
+  voice.counted = false; running = true; lastHeard = performance.now() - 2000; voice.heardAny = false;
   if (pos >= words.length) jumpTo(0, true);
   requestWake();
   paintGo();
@@ -756,7 +872,8 @@ function finish() {
 }
 function buildSrt() {
   const ts = (x) => { const ms = Math.max(0, Math.round(x * 1000)); const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60; return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},${String(ms % 1000).padStart(3, "0")}`; };
-  const timed = words.filter(w => w.t != null); const cues = []; let cur = [];
+  const onVideo = words.some(w => w.v != null);   // si hubo grabación, los tiempos son los del video
+  const timed = words.filter(w => (onVideo ? w.v : w.t) != null).map(w => ({ raw: w.raw, t: onVideo ? w.v : w.t })); const cues = []; let cur = [];
   timed.forEach((w, i) => {
     cur.push(w);
     const nx = timed[i + 1];
@@ -769,6 +886,7 @@ function buildSrt() {
   }).join("\n");
 }
 $("fSrt").onclick = async () => {
+  if (!isPro()) { openPro("srt"); return; }
   const data = buildSrt(); const filename = (titleEl.value.trim() || "fluye").replace(/[^\p{L}\p{N} _-]/gu, "").slice(0, 60) + ".srt";
   try {
     const dl = window.claude && window.claude.use ? await window.claude.use("downloads") : null;
@@ -857,6 +975,7 @@ function nudgeLines(n) {
   jumpTo(i, false);
 }
 document.addEventListener("keydown", (e) => {
+  if (!$("pro").hidden) { if (e.key === "Escape") closePro(); return; }
   if (P.hidden) return;
   if (e.target.matches && e.target.matches("input,select,textarea")) return;
   const k = e.key;
@@ -905,10 +1024,11 @@ document.querySelectorAll("#swatches button").forEach(b => b.onclick = () => { S
 syncControls();
 
 /* ---------------- Cámara y grabación ---------------- */
-let camStream = null, recorder = null, chunks = [];
+let camStream = null, chunks = [];
 const camOK = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
 if (!camOK || window.claude) $("camRow").hidden = true;
 $("camOn").onchange = async (e) => {
+  if (e.target.checked && !isPro()) { e.target.checked = false; openPro("cam"); return; }
   if (e.target.checked) {
     try {
       camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: true });
@@ -942,9 +1062,99 @@ $("recBtn").onclick = () => {
     document.body.append(a); a.click(); a.remove();
     toast("Toma guardada en tus descargas.");
   };
+  words.forEach(w => { w.v = null; }); recT0 = performance.now();
   recorder.start(1000); $("recBtn").classList.add("rec-on");
   if (!running) start();
 };
+
+/* ---------------- Pantalla de Fluye Pro ---------------- */
+const PRO_WHY = {
+  voice: ["Ya usaste tus 3 guiones con voz", "Con Fluye Pro el texto sigue tu voz en todos los guiones que quieras. Los 3 que ya usaste, y los modos automático y manual, siguen gratis."],
+  srt: ["Los subtítulos vienen con Fluye Pro", "Al terminar de leer descargas un archivo .srt con cada frase en su segundo, listo para YouTube o tu editor de video."],
+  cam: ["Grabar con la cámara viene con Fluye Pro", "Lees tu guion encima de la cámara y la toma se guarda en tus descargas."],
+  menu: ["Graba todos los guiones que quieras", "Fluye Pro quita el límite de la voz y agrega la cámara y los subtítulos."]
+};
+let proBack = null, proPlan = "year";
+function paintPro() {
+  const on = selling() && licensed();
+  $("proBtn").textContent = on ? "Pro activo" : "Fluye Pro"; $("proBtn").classList.toggle("on", on);
+  $("proBtn2").textContent = on ? "Fluye Pro está activo" : "Conocer Fluye Pro";
+  $("proSell").hidden = on; $("proActive").hidden = !on;
+  document.querySelectorAll("#pro .plan").forEach(b => { const me = b.dataset.plan === proPlan; b.setAttribute("aria-checked", me); b.tabIndex = me ? 0 : -1; });
+  const url = PRO.buy[proPlan], buy = $("proBuy");
+  if (url) { buy.href = url; buy.removeAttribute("aria-disabled"); buy.textContent = "Conseguir Fluye Pro"; }
+  else { buy.removeAttribute("href"); buy.setAttribute("aria-disabled", "true"); buy.textContent = "Muy pronto"; }
+  $("proPriceNote").textContent = selling()
+    ? "El pago se hace en Whop y se cobra en dólares: US$39.99 al año o US$4.99 al mes. En pesos puede variar un poco según tu banco. Se renueva solo hasta que canceles."
+    : "Todavía no está a la venta. Mientras tanto, toda la beta está abierta y es gratis.";
+  $("proForm").hidden = !selling();
+  if (on) {
+    const d = lic.until ? new Date(lic.until) : null, f = d && !isNaN(d) ? d.toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" }) : "";
+    $("proUntil").textContent = lic.status === "past_due" ? "Whop no pudo cobrar la renovación. Revisa tu método de pago para no perder Pro." : !f ? "" : lic.ends ? `Cancelaste la renovación. Tienes Pro hasta el ${f}.` : `Se renueva el ${f}.`;
+    const ok = /^https:\/\/([a-z0-9-]+\.)*whop\.com\//.test(lic.manage || ""); $("proManage").hidden = !ok; if (ok) $("proManage").href = lic.manage;
+  }
+}
+function proSay(msg, ok) { [$("proMsg"), $("proMsg2")].forEach(m => { m.textContent = msg || ""; m.hidden = !msg; m.classList.toggle("ok", !!ok); }); }
+function openPro(why) {
+  if (running) pause(false);
+  const [t, s] = selling() && licensed() ? ["Gracias por apoyar a Fluye", "Tienes voz sin límite, cámara y subtítulos."] : PRO_WHY[why] || PRO_WHY.menu;
+  $("proTitle").textContent = t; $("proSub").textContent = s; proSay(""); paintPro();
+  proBack = document.activeElement; $("pro").hidden = false; $("pro").scrollTop = 0; $("proClose").focus();
+}
+function closePro() { $("pro").hidden = true; if (proBack && proBack.focus) proBack.focus(); }
+$("proBtn").onclick = $("proBtn2").onclick = () => openPro("menu");
+$("proClose").onclick = closePro;
+document.querySelectorAll("#pro .plan").forEach(b => {
+  b.onclick = () => { proPlan = b.dataset.plan; paintPro(); };
+  b.onkeydown = (e) => { if (!/^Arrow/.test(e.key)) return; e.preventDefault(); proPlan = proPlan === "year" ? "month" : "year"; paintPro(); document.querySelector(`#pro .plan[data-plan="${proPlan}"]`).focus(); };
+});
+$("pro").addEventListener("keydown", (e) => {   // el tabulador no se sale de la pantalla
+  if (e.key !== "Tab") return;
+  const f = [...$("pro").querySelectorAll("button,a[href],input")].filter(x => x.offsetParent && x.tabIndex >= 0); if (!f.length) return;
+  if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+  else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+});
+
+let device = store.get("device", "");
+if (!device) { device = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/-/g, ""); store.set("device", device); }
+const PRO_ERR = {
+  no_existe: "No encuentro esa clave. Cópiala completa desde tu compra en Whop.",
+  inactiva: "Esa suscripción ya no está activa. Puedes volver a contratarla arriba.",
+  dispositivos: "Esa clave ya está en 2 dispositivos. Quítala de uno, o libérala desde tu compra en Whop.",
+  red: "No pude revisar tu clave. Revisa tu internet e inténtalo otra vez."
+};
+async function askGate(path, key) {
+  if (PRO.demoKey) { await new Promise(r => setTimeout(r, 400)); return key.toUpperCase() === PRO.demoKey ? { ok: true, status: "active", until: new Date(Date.now() + 365 * DAY).toISOString() } : { ok: false, reason: "no_existe" }; }
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 12000);
+  try {
+    const res = await fetch(PRO.api + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, device }), signal: ctl.signal });
+    const d = await res.json(); return d && typeof d.ok === "boolean" ? d : { ok: false, reason: "red" };
+  } catch { return { ok: false, reason: "red" }; } finally { clearTimeout(to); }
+}
+function setLic(v) { lic = v; store.set("pro", v); renderMeta(); paintPro(); }
+const fromGate = (key, r) => ({ key, status: r.status, until: r.until || "", ends: !!r.ends, manage: r.manage || "", checkedAt: Date.now() });
+$("proForm").onsubmit = async (e) => {
+  e.preventDefault(); const key = $("proKey").value.trim(); if (!key) { $("proKey").focus(); return; }
+  $("proGo").disabled = true; $("proGo").textContent = "Revisando…"; proSay("");
+  const r = await askGate("/activar", key);
+  $("proGo").disabled = false; $("proGo").textContent = "Activar";
+  if (!r.ok) { proSay(PRO_ERR[r.reason] || PRO_ERR.red); return; }
+  setLic(fromGate(key, r)); $("proKey").value = "";
+  $("proTitle").textContent = "Listo, ya tienes Fluye Pro"; $("proSub").textContent = "Voz sin límite, cámara y subtítulos. Cierra esta pantalla y sigue con tu guion.";
+};
+$("proLeave").onclick = async () => {
+  const b = $("proLeave"); b.disabled = true; const r = await askGate("/liberar", lic.key); b.disabled = false;
+  if (!r.ok && r.reason === "red") { proSay(PRO_ERR.red); return; }
+  setLic(null); openPro("menu"); proSay("Listo. Ya puedes usar tu clave en otro dispositivo.", true);
+};
+/* Una vez al día se revisa que siga pagada. Sin internet, Pro aguanta 7 días. */
+async function recheck() {
+  if (!selling() || !lic || !lic.key || Date.now() - lic.checkedAt < DAY) return;
+  const r = await askGate("/activar", lic.key);
+  if (r.ok) setLic(fromGate(lic.key, r));
+  else if (r.reason !== "red") { setLic(null); toast(r.reason === "dispositivos" ? PRO_ERR.dispositivos : "Tu suscripción a Fluye Pro terminó. Fluye sigue contigo en la versión gratis.", 9000); }
+}
+paintPro(); recheck();
 
 /* ---------------- Utilidades ---------------- */
 let toastT;

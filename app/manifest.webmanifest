@@ -1,7 +1,7 @@
 {
   "name": "Fluye · Teleprompter por voz",
   "short_name": "Fluye",
-  "description": "El teleprompter que sigue tu voz.",
+  "description": "El teleprompter que te espera.",
   "lang": "es-MX",
   "start_url": "./",
   "scope": "./",
