@@ -196,6 +196,21 @@ select{background:var(--panel-2);border:1px solid var(--rule);border-radius:10px
 .pro-msg.ok{color:var(--live)}
 .pro-ok{display:flex;align-items:center;gap:10px;font-family:var(--f-display);font-weight:700;font-size:22px}
 .pro-ok i{width:12px;height:12px;border-radius:50%;background:var(--live)}
+/* ---------- IA: te dice qué decir ---------- */
+.btn.ia{border-color:var(--signal);color:var(--signal)}
+.btn.ia .tag{font-size:11px;letter-spacing:.08em;border-radius:999px;padding:1px 7px;background:rgba(255,181,71,.16)}
+#ia{position:fixed;inset:0;z-index:35;background:rgba(10,11,20,.72);display:grid;place-items:center;padding:16px;overflow-y:auto;overscroll-behavior:contain}
+#ia[hidden]{display:none}
+.ia-in{background:var(--panel);border:1px solid var(--rule);border-radius:20px;width:min(560px,100%);padding:20px;display:flex;flex-direction:column;gap:14px;max-height:calc(100dvh - 32px);overflow-y:auto}
+.ia-in h2{font-family:var(--f-display);font-weight:800;font-size:26px;letter-spacing:-.01em;margin:0}
+.ia-in textarea{background:var(--stage);border:1px solid var(--rule);border-radius:12px;padding:12px;font-size:16px;min-height:86px;resize:vertical;width:100%}
+.ia-in textarea:focus{outline:none;border-color:var(--signal)}
+.ia-opts{display:flex;flex-wrap:wrap;gap:6px}
+.ia-opts button{border:1px solid var(--rule);background:transparent;border-radius:999px;padding:7px 12px;font-weight:700;font-size:14px;color:var(--muted);min-height:36px}
+.ia-opts button[aria-pressed="true"]{background:var(--signal);border-color:var(--signal);color:var(--signal-ink)}
+.ia-in .seg{grid-template-columns:1fr 1fr}
+.ia-in .btn.primary{justify-content:center;min-height:50px}
+.ia-in .btn[disabled]{opacity:.6}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 
@@ -233,6 +248,10 @@ select{background:var(--panel-2);border:1px solid var(--rule);border-radius:10px
           Importar .txt
         </button>
         <input type="file" id="fileInput" accept=".txt,.md,text/plain" hidden>
+        <button class="btn ia" id="iaBtn" title="La IA te dice qué decir">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z"/></svg>
+          Escribir con IA <span class="tag">PRO</span>
+        </button>
         <span class="spacer"></span>
         <button class="btn primary" id="startBtn">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
@@ -390,6 +409,7 @@ select{background:var(--panel-2);border:1px solid var(--rule);border-radius:10px
             <tr><td>Espejo, notas y clicker</td><td>Sí</td><td>Sí</td></tr>
             <tr><td>Grabar con la cámara</td><td>No</td><td>Sí</td></tr>
             <tr><td>Subtítulos .srt</td><td>No</td><td>Sí</td></tr>
+            <tr><td>La IA te dice qué decir</td><td>No</td><td>200 al mes</td></tr>
           </tbody>
         </table>
       </div>
@@ -421,6 +441,29 @@ select{background:var(--panel-2);border:1px solid var(--rule);border-radius:10px
   </div>
 </section>
 
+<section id="ia" hidden role="dialog" aria-modal="true" aria-labelledby="iaTitle">
+  <form class="ia-in" id="iaForm">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+      <h2 id="iaTitle">¿Qué quieres decir?</h2>
+      <button type="button" class="icon-btn" id="iaClose" aria-label="Cerrar" style="width:44px;height:44px;flex:none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="seg" id="iaMode" role="group" aria-label="Qué hace la IA">
+      <button type="button" data-v="nuevo" aria-pressed="true">Guion nuevo</button>
+      <button type="button" data-v="mejorar" aria-pressed="false">Mejorar mi guion</button>
+    </div>
+    <label class="label" for="iaTema" id="iaTemaLabel">Tema</label>
+    <textarea id="iaTema" maxlength="600" placeholder="Ej.: 3 errores al pintar tu casa tú mismo"></textarea>
+    <span class="label">Para</span>
+    <div class="ia-opts" data-k="formato"><button type="button" data-v="corto" aria-pressed="true">Video corto</button><button type="button" data-v="youtube">YouTube</button><button type="button" data-v="venta">Vender algo</button><button type="button" data-v="presentacion">Presentación</button></div>
+    <span class="label">Duración</span>
+    <div class="ia-opts" data-k="duracion"><button type="button" data-v="30">30 s</button><button type="button" data-v="60" aria-pressed="true">1 min</button><button type="button" data-v="180">3 min</button><button type="button" data-v="300">5 min</button></div>
+    <span class="label">Tono</span>
+    <div class="ia-opts" data-k="tono"><button type="button" data-v="natural" aria-pressed="true">Natural</button><button type="button" data-v="energia">Con energía</button><button type="button" data-v="serio">Profesional</button><button type="button" data-v="divertido">Divertido</button></div>
+    <button class="btn primary" id="iaGo" type="submit">Escribir mi guion</button>
+    <p class="pro-msg" id="iaMsg" role="status" hidden></p>
+    <p class="pro-note">Tu guion se guarda como uno nuevo en tu lista; puedes cambiarlo como quieras. Revisa los datos antes de grabar.</p>
+  </form>
+</section>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -989,6 +1032,7 @@ function nudgeLines(n) {
 }
 document.addEventListener("keydown", (e) => {
   if (!$("pro").hidden) { if (e.key === "Escape") closePro(); return; }
+  if (!$("ia").hidden) { if (e.key === "Escape") closeIA(); return; }
   if (P.hidden) return;
   if (e.target.matches && e.target.matches("input,select,textarea")) return;
   const k = e.key;
@@ -1085,7 +1129,8 @@ const PRO_WHY = {
   voice: ["Ya usaste tus 3 guiones con voz", "Con Fluye Pro el texto sigue tu voz en todos los guiones que quieras. Los 3 que ya usaste, y los modos automático y manual, siguen gratis."],
   srt: ["Los subtítulos vienen con Fluye Pro", "Al terminar de leer descargas un archivo .srt con cada frase en su segundo, listo para YouTube o tu editor de video."],
   cam: ["Grabar con la cámara viene con Fluye Pro", "Lees tu guion encima de la cámara y la toma se guarda en tus descargas."],
-  menu: ["Graba todos los guiones que quieras", "Fluye Pro quita el límite de la voz y agrega la cámara y los subtítulos."]
+  ia: ["La IA que te dice qué decir viene con Fluye Pro", "Le dices de qué quieres hablar, cuánto debe durar y en qué tono, y en segundos tienes tu guion listo en el teleprompter. Hasta 200 guiones al mes."],
+  menu: ["Graba todos los guiones que quieras", "Fluye Pro quita el límite de la voz y agrega la cámara, los subtítulos y la IA que te dice qué decir."]
 };
 let proBack = null, proPlan = "year";
 function paintPro() {
@@ -1112,7 +1157,7 @@ function paintPro() {
 function proSay(msg, ok) { [$("proMsg"), $("proMsg2")].forEach(m => { m.textContent = msg || ""; m.hidden = !msg; m.classList.toggle("ok", !!ok); }); }
 function openPro(why) {
   if (running) pause(false);
-  const [t, s] = selling() && licensed() ? ["Gracias por apoyar a Fluye", "Tienes voz sin límite, cámara y subtítulos."] : PRO_WHY[why] || PRO_WHY.menu;
+  const [t, s] = selling() && licensed() ? ["Gracias por apoyar a Fluye", "Tienes voz sin límite, cámara, subtítulos y la IA que te dice qué decir."] : PRO_WHY[why] || PRO_WHY.menu;
   $("proTitle").textContent = t; $("proSub").textContent = s; proSay(""); paintPro();
   proBack = document.activeElement; $("pro").hidden = false; $("pro").scrollTop = 0; $("proClose").focus();
 }
@@ -1156,7 +1201,7 @@ $("proForm").onsubmit = async (e) => {
   $("proGo").disabled = false; $("proGo").textContent = "Activar";
   if (!r.ok) { proSay(PRO_ERR[r.reason] || PRO_ERR.red); return; }
   setLic(fromGate(key, r)); $("proKey").value = "";
-  $("proTitle").textContent = "Listo, ya tienes Fluye Pro"; $("proSub").textContent = "Voz sin límite, cámara y subtítulos. Cierra esta pantalla y sigue con tu guion.";
+  $("proTitle").textContent = "Listo, ya tienes Fluye Pro"; $("proSub").textContent = "Voz sin límite, cámara, subtítulos y la IA que te dice qué decir. Cierra esta pantalla y sigue con tu guion.";
 };
 $("proLeave").onclick = async () => {
   const b = $("proLeave"); b.disabled = true; const r = await askGate("/liberar", lic.key); b.disabled = false;
@@ -1171,6 +1216,64 @@ async function recheck() {
   else if (r.reason !== "red") { setLic(null); toast(r.reason === "dispositivos" ? PRO_ERR.dispositivos : "Tu suscripción a Fluye Pro terminó. Fluye sigue contigo en la versión gratis.", 9000); }
 }
 paintPro(); recheck();
+
+/* ---------------- IA: te dice qué decir (Pro) ----------------
+   El servidor (ia.usafluye.com) revisa la clave y el tope del mes, y le pide el guion a la IA.
+   Un código de prueba se guarda abriendo la app con #codigo=XXXX al final de la dirección. */
+const IA_API = "https://ia.usafluye.com/guion";
+{ const m = location.hash.match(/^#codigo=([A-Za-z0-9-]{4,80})$/); if (m) { store.set("iaCode", m[1]); history.replaceState(null, "", location.pathname + location.search); } }
+const iaKey = () => licensed() ? lic.key : store.get("iaCode", "");
+const IA = { modo: "nuevo", formato: "corto", duracion: "60", tono: "natural" };
+const IA_ERR = {
+  no_pro: "Tu clave de Fluye Pro ya no está activa en este dispositivo. Revísala en Fluye Pro.",
+  tope: "Ya usaste tus guiones con IA de este mes. Se renuevan el día 1.",
+  falta: "Escribe un poco más para que la IA sepa qué decir.",
+  ia: "La IA no pudo escribir esta vez. Inténtalo de nuevo en un momento.",
+  red: "No pude conectarme. Revisa tu internet e inténtalo otra vez."
+};
+let iaBack = null, iaBusy = false;
+function iaSay(msg, ok) { const m = $("iaMsg"); m.textContent = msg || ""; m.hidden = !msg; m.classList.toggle("ok", !!ok); }
+function paintIA() {
+  document.querySelectorAll("#iaMode button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === IA.modo));
+  document.querySelectorAll("#ia .ia-opts").forEach(g => g.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === IA[g.dataset.k])));
+  const fix = IA.modo === "mejorar";
+  document.querySelector('#ia .ia-opts[data-k="formato"]').previousElementSibling.hidden = fix;
+  document.querySelector('#ia .ia-opts[data-k="formato"]').hidden = fix;
+  $("iaTemaLabel").textContent = fix ? "Algo que quieras cambiar (opcional)" : "Tema";
+  $("iaTema").placeholder = fix ? "Ej.: hazlo más corto y que suene más seguro" : "Ej.: 3 errores al pintar tu casa tú mismo";
+  $("iaGo").textContent = iaBusy ? "Escribiendo…" : fix ? "Mejorar mi guion" : "Escribir mi guion";
+}
+function openIA() {
+  if (running) pause(false);
+  if (!iaKey()) { openPro("ia"); return; }
+  iaBack = document.activeElement; iaSay(""); paintIA(); $("ia").hidden = false; $("iaTema").focus();
+}
+function closeIA() { if (iaBusy) return; $("ia").hidden = true; if (iaBack && iaBack.focus) iaBack.focus(); }
+$("iaBtn").onclick = openIA;
+$("iaClose").onclick = closeIA;
+$("ia").addEventListener("click", (e) => { if (e.target === $("ia")) closeIA(); });
+$("iaMode").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; IA.modo = b.dataset.v; iaSay(""); paintIA(); };
+document.querySelectorAll("#ia .ia-opts").forEach(g => g.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; IA[g.dataset.k] = b.dataset.v; paintIA(); });
+$("iaForm").onsubmit = async (e) => {
+  e.preventDefault(); if (iaBusy) return;
+  const tema = $("iaTema").value.trim(), texto = scriptEl.value.trim(), fix = IA.modo === "mejorar";
+  if (!fix && tema.length < 3) { iaSay(IA_ERR.falta); $("iaTema").focus(); return; }
+  if (fix && countWords(texto) < 5) { iaSay("Primero escribe o pega tu guion en el editor, y luego lo mejoro."); return; }
+  iaBusy = true; $("iaGo").disabled = true; iaSay(""); paintIA();
+  let r;
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 45000);
+  try {
+    const res = await fetch(IA_API, { method: "POST", headers: { "Content-Type": "application/json" }, signal: ctl.signal,
+      body: JSON.stringify({ key: iaKey(), device, accion: IA.modo, tema, texto: fix ? texto : "", formato: IA.formato, duracion: Number(IA.duracion), tono: IA.tono }) });
+    r = await res.json();
+  } catch { r = { ok: false, reason: "red" }; } finally { clearTimeout(to); iaBusy = false; $("iaGo").disabled = false; paintIA(); }
+  if (!r || !r.ok) { iaSay(IA_ERR[r && r.reason] || IA_ERR.red); return; }
+  const base = fix ? (cur().title || "Mi guion") + " (mejorado)" : r.titulo || tema.slice(0, 40);
+  const s = { id: "s" + Date.now().toString(36), title: base, body: r.guion, updated: Date.now() };
+  scripts.push(s); currentId = s.id; saveScripts(); loadCurrent(); renderLib();
+  $("iaTema").value = ""; closeIA();
+  toast(typeof r.quedan === "number" ? `Listo, tu guion está en el editor. Te quedan ${r.quedan} guiones con IA este mes.` : "Listo, tu guion está en el editor.", 6000);
+};
 
 /* ---------------- Utilidades ---------------- */
 let toastT;
