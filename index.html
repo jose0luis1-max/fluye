@@ -168,7 +168,7 @@ footer{padding-block:36px 48px;color:var(--muted);font-size:14px;display:flex;ga
       <div class="pain">
         <h3>Extras que se pagan aparte</h3>
         <q>Terminas pagando encima de lo que ya pagaste.</q>
-        <p class="fix">La voz en español viene incluida en todos los planes, y Pro trae los subtítulos y la cámara sin pagar más.</p>
+        <p class="fix">La voz en español viene incluida en todos los planes, y Pro trae los subtítulos, la cámara y la IA que te escribe el guion sin pagar más.</p>
       </div>
     </div>
     <p class="src">Citas traducidas de reseñas públicas de apps de teleprompter en la App Store, revisadas en noviembre de 2026.</p>
@@ -193,7 +193,7 @@ footer{padding-block:36px 48px;color:var(--muted);font-size:14px;display:flex;ga
 <section>
   <div class="wrap">
     <span class="eyebrow">Precio</span>
-    <h2>Empieza gratis. Pro cuesta <span id="prH">$99</span> al mes.</h2>
+    <h2>Empieza gratis. Pro cuesta <span id="prH">$149</span> al mes.</h2>
     <div class="price-grid">
       <div class="plan">
         <h3>Gratis</h3>
@@ -206,12 +206,13 @@ footer{padding-block:36px 48px;color:var(--muted);font-size:14px;display:flex;ga
       </div>
       <div class="plan pro">
         <h3>Fluye Pro</h3>
-        <div class="amount"><span id="prM">$99</span> <small id="prU">MXN al mes</small></div>
-        <p style="color:var(--muted)" id="prY">o $799 al año, unos $67 al mes</p>
+        <div class="amount"><span id="prM">$149</span> <small id="prU">MXN al mes</small></div>
+        <p style="color:var(--muted)" id="prY">o $1,299 al año, unos $108 al mes</p>
         <ul>
           <li>Seguimiento por voz en todos tus guiones</li>
           <li>Subtítulos de cada toma</li>
           <li>Grabación con cámara</li>
+          <li>La IA te dice qué decir: hasta 200 guiones al mes</li>
         </ul>
         <a class="btn primary js-pro" data-plan="year" hidden target="_blank" rel="noopener" style="justify-content:center">Fluye Pro anual</a>
         <a class="btn js-pro" data-plan="month" hidden target="_blank" rel="noopener" style="justify-content:center;background:transparent;color:inherit;border:1px solid currentColor">Fluye Pro mensual</a>
@@ -222,7 +223,7 @@ footer{padding-block:36px 48px;color:var(--muted);font-size:14px;display:flex;ga
       <table class="compare">
         <thead><tr><th>App</th><th>Precio al mes</th><th>Voz en español</th></tr></thead>
         <tbody>
-          <tr class="us"><td>Fluye Pro</td><td id="prT">$99 MXN</td><td>Incluida</td></tr>
+          <tr class="us"><td>Fluye Pro</td><td id="prT">$149 MXN</td><td>Incluida</td></tr>
           <tr><td>PromptSmart+</td><td>8.99 USD (unos $166 MXN)</td><td>Paquete aparte de 29.99 USD</td></tr>
           <tr><td>BIGVU Starter (en la app)</td><td>24.99 USD (unos $462 MXN)</td><td>Sin seguimiento por voz</td></tr>
         </tbody>
@@ -260,7 +261,7 @@ footer{padding-block:36px 48px;color:var(--muted);font-size:14px;display:flex;ga
       <details><summary>¿Funciona con mi acento?</summary><p>Usa el reconocimiento de voz de tu navegador y puedes elegir español de México, Estados Unidos, España, Argentina o Colombia. Además tolera palabras saltadas e improvisaciones.</p></details>
       <details><summary>¿Necesito internet?</summary><p>Para que el texto siga tu voz, sí. Los modos automático y manual funcionan sin internet después de abrir la app una vez. Tus guiones se guardan en tu dispositivo.</p></details>
       <details><summary>¿Guardan lo que digo?</summary><p>Fluye no guarda tu voz ni tus guiones en ningún servidor. Para reconocer lo que dices usa el servicio de voz de tu navegador, que puede procesar el audio en internet (en Chrome, el de Google). Si grabas video, la toma se queda en tu dispositivo.</p></details>
-      <details><summary>¿Qué incluye Fluye Pro?</summary><p>Seguimiento por voz en todos los guiones que quieras, grabación con cámara y subtítulos de cada toma. La versión gratis deja usar la voz en 3 guiones, y los modos automático y manual sin límite.</p></details>
+      <details><summary>¿Qué incluye Fluye Pro?</summary><p>Seguimiento por voz en todos los guiones que quieras, grabación con cámara, subtítulos de cada toma y la IA que te dice qué decir: le das el tema y te escribe el guion, hasta 200 al mes. La versión gratis deja usar la voz en 3 guiones, y los modos automático y manual sin límite.</p></details>
       <details><summary>¿Cuándo sale?</summary><p>La beta web ya está abierta y es gratis. La app sale el 1 de marzo de 2027 en App Store y Google Play.</p></details>
       <details><summary>¿Dónde funciona la beta?</summary><p>En cualquier navegador puedes usar los modos automático y manual. El seguimiento por voz va mejor en Chrome, en Android o en computadora. En iPhone todavía lo estamos probando.</p></details>
     </div>
@@ -279,12 +280,12 @@ footer{padding-block:36px 48px;color:var(--muted);font-size:14px;display:flex;ga
 
   /* Precio por país: pesos en México, dólares en los demás (Whop los pasa a la moneda local). */
   const IN_MX = /^(Mexico\/|America\/(Mexico_City|Monterrey|Merida|Cancun|Chihuahua|Ciudad_Juarez|Ojinaga|Mazatlan|Hermosillo|Tijuana|Ensenada|Santa_Isabel|Bahia_Banderas)$)/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || "");
-  if (!IN_MX) { const set = (id, t) => { document.getElementById(id).textContent = t; }; set("prH", "US$4.99"); set("prM", "US$4.99"); set("prU", "al mes"); set("prY", "o US$39.99 al año, unos US$3.33 al mes"); set("prT", "US$4.99"); }
+  if (!IN_MX) { const set = (id, t) => { document.getElementById(id).textContent = t; }; set("prH", "US$7.99"); set("prM", "US$7.99"); set("prU", "al mes"); set("prY", "o US$69.99 al año, unos US$5.83 al mes"); set("prT", "US$7.99"); }
   /* Enlaces de Fluye Pro en Whop. Vacíos: la página dice que todavía no está a la venta. */
-  const PRO_URL = IN_MX ? { year: "https://whop.com/checkout/plan_59675cVr4h7VB", month: "https://whop.com/checkout/plan_5VkGD4QeZolHV" } : { year: "https://whop.com/checkout/plan_SmdNnBD2xRWcK", month: "https://whop.com/checkout/plan_dM6NEENKFPXbx" };
+  const PRO_URL = IN_MX ? { year: "https://whop.com/checkout/plan_59675cVr4h7VB", month: "https://whop.com/checkout/plan_2oMTo7JdoZlWH" } : { year: "https://whop.com/checkout/plan_SmdNnBD2xRWcK", month: "https://whop.com/checkout/plan_dM6NEENKFPXbx" };
   if (PRO_URL.year && PRO_URL.month) {
     document.querySelectorAll(".js-pro").forEach(a => { a.href = PRO_URL[a.dataset.plan]; a.hidden = false; });
-    document.querySelectorAll(".js-pro-soon").forEach(p => { p.textContent = IN_MX ? "El pago es en Whop y se cobra en pesos: $99 al mes o $799 al año. Se renueva solo hasta que canceles." : "El pago es en Whop: US$4.99 al mes o US$39.99 al año. Whop puede mostrarte el precio en la moneda de tu país. Se renueva solo hasta que canceles."; });
+    document.querySelectorAll(".js-pro-soon").forEach(p => { p.textContent = IN_MX ? "El pago es en Whop y se cobra en pesos: $149 al mes o $1,299 al año. Se renueva solo hasta que canceles." : "El pago es en Whop: US$7.99 al mes o US$69.99 al año. Whop puede mostrarte el precio en la moneda de tu país. Se renueva solo hasta que canceles."; });
   }
 
   const joins = document.querySelectorAll(".js-join");
