@@ -400,6 +400,7 @@ select{background:var(--panel-2);border:1px solid var(--rule);border-radius:10px
         </div>
         <a class="btn primary" id="proBuy" target="_blank" rel="noopener">Conseguir Fluye Pro</a>
         <p class="pro-note" id="proPriceNote"></p>
+        <button type="button" id="proZone" class="pro-note" style="background:none;border:0;padding:0;text-align:left;text-decoration:underline;cursor:pointer;font-family:inherit"></button>
         <p class="pro-note"><a href="../legal/" target="_blank" rel="noopener" style="color:inherit">Términos, reembolsos y privacidad</a></p>
         <form id="proForm" style="display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--rule);padding-top:14px">
           <label for="proKey"><b>Ya tengo mi clave</b></label>
@@ -434,11 +435,20 @@ const store = {
 /* ---------------- Fluye Pro ----------------
    La venta se prende sola al poner los enlaces de pago de Whop y la dirección del portero.
    Mientras estén vacíos no hay límite: todo sigue abierto como en la beta. */
-const PRO = { buy: { year: "", month: "" }, api: "https://claves.usafluye.com", demoKey: "" };
+const PRO = { buy: { mx: { year: "https://whop.com/checkout/plan_59675cVr4h7VB", month: "https://whop.com/checkout/plan_5VkGD4QeZolHV" }, us: { year: "https://whop.com/checkout/plan_SmdNnBD2xRWcK", month: "https://whop.com/checkout/plan_dM6NEENKFPXbx" } }, api: "https://claves.usafluye.com", demoKey: "" };
 const FREE_VOICE = 3, DAY = 864e5, GRACE = 7 * DAY;
 /* Con #prueba al final de la dirección se ve Fluye Pro como si ya estuviera a la venta, para probar una clave real. */
 const testing = location.hash === "#prueba";
-const selling = () => testing || !!(PRO.buy.year || PRO.buy.month);
+const selling = () => testing || !!(PRO.buy.mx.year && PRO.buy.us.year);
+/* Precio por país: en México, pesos; en los demás, dólares (Whop los pasa a la moneda local). Se decide por la zona horaria y se puede cambiar a mano. */
+const IN_MX = /^(Mexico\/|America\/(Mexico_City|Monterrey|Merida|Cancun|Chihuahua|Ciudad_Juarez|Ojinaga|Mazatlan|Hermosillo|Tijuana|Ensenada|Santa_Isabel|Bahia_Banderas)$)/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || "");
+const PRICES = {
+  mx: { year: ["$799", "MXN al año", "Unos $67 al mes. Ahorras $389 al año."], month: ["$99", "MXN al mes", "Lo cancelas cuando quieras."],
+    note: "El pago se hace en Whop y se cobra en pesos: $799 al año o $99 al mes. Se renueva solo hasta que canceles.", swap: "¿Compras fuera de México? Ver precio en dólares" },
+  us: { year: ["US$39.99", "al año", "Unos US$3.33 al mes. Ahorras US$19.89 al año."], month: ["US$4.99", "al mes", "Lo cancelas cuando quieras."],
+    note: "El pago se hace en Whop: US$39.99 al año o US$4.99 al mes. Whop puede mostrarte el precio en la moneda de tu país. Se renueva solo hasta que canceles.", swap: "¿Compras en México? Ver precio en pesos" }
+};
+let zone = IN_MX ? "mx" : "us";
 let lic = store.get("pro", null), voiceUsed = store.get("voiceUsed", []);
 if (!Array.isArray(voiceUsed)) voiceUsed = [];
 const licensed = () => !!(lic && lic.key && Date.now() - lic.checkedAt < GRACE);
@@ -1084,11 +1094,13 @@ function paintPro() {
   $("proBtn2").textContent = on ? "Fluye Pro está activo" : "Conocer Fluye Pro";
   $("proSell").hidden = on; $("proActive").hidden = !on;
   document.querySelectorAll("#pro .plan").forEach(b => { const me = b.dataset.plan === proPlan; b.setAttribute("aria-checked", me); b.tabIndex = me ? 0 : -1; });
-  const url = PRO.buy[proPlan], buy = $("proBuy");
+  document.querySelectorAll("#pro .plan").forEach(b => { const [n, per, sub] = PRICES[zone][b.dataset.plan], st = b.querySelector("strong"); st.firstChild.data = n; st.querySelector("small").textContent = per; b.querySelector("span small").textContent = sub; });
+  $("proZone").textContent = PRICES[zone].swap;
+  const url = PRO.buy[zone][proPlan], buy = $("proBuy");
   if (url) { buy.href = url; buy.removeAttribute("aria-disabled"); buy.textContent = "Conseguir Fluye Pro"; }
   else { buy.removeAttribute("href"); buy.setAttribute("aria-disabled", "true"); buy.textContent = "Muy pronto"; }
   $("proPriceNote").textContent = selling()
-    ? "El pago se hace en Whop y se cobra en dólares: US$39.99 al año o US$4.99 al mes. En pesos puede variar un poco según tu banco. Se renueva solo hasta que canceles."
+    ? PRICES[zone].note
     : "Todavía no está a la venta. Mientras tanto, toda la beta está abierta y es gratis.";
   $("proForm").hidden = !selling();
   if (on) {
@@ -1107,6 +1119,7 @@ function openPro(why) {
 function closePro() { $("pro").hidden = true; if (proBack && proBack.focus) proBack.focus(); }
 $("proBtn").onclick = $("proBtn2").onclick = () => openPro("menu");
 $("proClose").onclick = closePro;
+$("proZone").onclick = () => { zone = zone === "mx" ? "us" : "mx"; paintPro(); };
 document.querySelectorAll("#pro .plan").forEach(b => {
   b.onclick = () => { proPlan = b.dataset.plan; paintPro(); };
   b.onkeydown = (e) => { if (!/^Arrow/.test(e.key)) return; e.preventDefault(); proPlan = proPlan === "year" ? "month" : "year"; paintPro(); document.querySelector(`#pro .plan[data-plan="${proPlan}"]`).focus(); };

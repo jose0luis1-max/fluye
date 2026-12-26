@@ -193,7 +193,7 @@ footer{padding-block:36px 48px;color:var(--muted);font-size:14px;display:flex;ga
 <section>
   <div class="wrap">
     <span class="eyebrow">Precio</span>
-    <h2>Empieza gratis. Pro cuesta $99 al mes.</h2>
+    <h2>Empieza gratis. Pro cuesta <span id="prH">$99</span> al mes.</h2>
     <div class="price-grid">
       <div class="plan">
         <h3>Gratis</h3>
@@ -206,14 +206,15 @@ footer{padding-block:36px 48px;color:var(--muted);font-size:14px;display:flex;ga
       </div>
       <div class="plan pro">
         <h3>Fluye Pro</h3>
-        <div class="amount">$99 <small>MXN al mes</small></div>
-        <p style="color:var(--muted)">o $799 al año, unos $67 al mes</p>
+        <div class="amount"><span id="prM">$99</span> <small id="prU">MXN al mes</small></div>
+        <p style="color:var(--muted)" id="prY">o $799 al año, unos $67 al mes</p>
         <ul>
           <li>Seguimiento por voz en todos tus guiones</li>
           <li>Subtítulos de cada toma</li>
           <li>Grabación con cámara</li>
         </ul>
-        <a class="btn primary js-pro" hidden target="_blank" rel="noopener" style="justify-content:center">Conseguir Fluye Pro</a>
+        <a class="btn primary js-pro" data-plan="year" hidden target="_blank" rel="noopener" style="justify-content:center">Fluye Pro anual</a>
+        <a class="btn js-pro" data-plan="month" hidden target="_blank" rel="noopener" style="justify-content:center;background:transparent;color:inherit;border:1px solid currentColor">Fluye Pro mensual</a>
         <p class="src js-pro-soon" style="margin:0">Todavía no está a la venta. Hoy todo esto está abierto y gratis en la beta.</p>
       </div>
     </div>
@@ -221,7 +222,7 @@ footer{padding-block:36px 48px;color:var(--muted);font-size:14px;display:flex;ga
       <table class="compare">
         <thead><tr><th>App</th><th>Precio al mes</th><th>Voz en español</th></tr></thead>
         <tbody>
-          <tr class="us"><td>Fluye Pro</td><td>$99 MXN</td><td>Incluida</td></tr>
+          <tr class="us"><td>Fluye Pro</td><td id="prT">$99 MXN</td><td>Incluida</td></tr>
           <tr><td>PromptSmart+</td><td>8.99 USD (unos $166 MXN)</td><td>Paquete aparte de 29.99 USD</td></tr>
           <tr><td>BIGVU Starter (en la app)</td><td>24.99 USD (unos $462 MXN)</td><td>Sin seguimiento por voz</td></tr>
         </tbody>
@@ -276,11 +277,14 @@ footer{padding-block:36px 48px;color:var(--muted);font-size:14px;display:flex;ga
   const BETA_URL = "app/";
   document.querySelectorAll(".js-try").forEach(a => { const u = BETA_URL || FORM_URL; if (u) { a.href = u; a.target = "_blank"; a.rel = "noopener"; } });
 
-  /* Enlace de Fluye Pro en Whop. Vacío: la página dice que todavía no está a la venta. */
-  const PRO_URL = "";
-  if (PRO_URL) {
-    document.querySelectorAll(".js-pro").forEach(a => { a.href = PRO_URL; a.hidden = false; });
-    document.querySelectorAll(".js-pro-soon").forEach(p => { p.textContent = "El pago es en Whop y se cobra en dólares: US$4.99 al mes o US$39.99 al año. Se renueva solo hasta que canceles."; });
+  /* Precio por país: pesos en México, dólares en los demás (Whop los pasa a la moneda local). */
+  const IN_MX = /^(Mexico\/|America\/(Mexico_City|Monterrey|Merida|Cancun|Chihuahua|Ciudad_Juarez|Ojinaga|Mazatlan|Hermosillo|Tijuana|Ensenada|Santa_Isabel|Bahia_Banderas)$)/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || "");
+  if (!IN_MX) { const set = (id, t) => { document.getElementById(id).textContent = t; }; set("prH", "US$4.99"); set("prM", "US$4.99"); set("prU", "al mes"); set("prY", "o US$39.99 al año, unos US$3.33 al mes"); set("prT", "US$4.99"); }
+  /* Enlaces de Fluye Pro en Whop. Vacíos: la página dice que todavía no está a la venta. */
+  const PRO_URL = IN_MX ? { year: "https://whop.com/checkout/plan_59675cVr4h7VB", month: "https://whop.com/checkout/plan_5VkGD4QeZolHV" } : { year: "https://whop.com/checkout/plan_SmdNnBD2xRWcK", month: "https://whop.com/checkout/plan_dM6NEENKFPXbx" };
+  if (PRO_URL.year && PRO_URL.month) {
+    document.querySelectorAll(".js-pro").forEach(a => { a.href = PRO_URL[a.dataset.plan]; a.hidden = false; });
+    document.querySelectorAll(".js-pro-soon").forEach(p => { p.textContent = IN_MX ? "El pago es en Whop y se cobra en pesos: $99 al mes o $799 al año. Se renueva solo hasta que canceles." : "El pago es en Whop: US$4.99 al mes o US$39.99 al año. Whop puede mostrarte el precio en la moneda de tu país. Se renueva solo hasta que canceles."; });
   }
 
   const joins = document.querySelectorAll(".js-join");
