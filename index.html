@@ -282,7 +282,7 @@ footer{padding-block:36px 48px;color:var(--muted);font-size:14px;display:flex;ga
   const IN_MX = /^(Mexico\/|America\/(Mexico_City|Monterrey|Merida|Cancun|Chihuahua|Ciudad_Juarez|Ojinaga|Mazatlan|Hermosillo|Tijuana|Ensenada|Santa_Isabel|Bahia_Banderas)$)/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || "");
   if (!IN_MX) { const set = (id, t) => { document.getElementById(id).textContent = t; }; set("prH", "US$7.99"); set("prM", "US$7.99"); set("prU", "al mes"); set("prY", "o US$69.99 al año, unos US$5.83 al mes"); set("prT", "US$7.99"); }
   /* Enlaces de Fluye Pro en Whop. Vacíos: la página dice que todavía no está a la venta. */
-  const PRO_URL = IN_MX ? { year: "https://whop.com/checkout/plan_59675cVr4h7VB", month: "https://whop.com/checkout/plan_5VkGD4QeZolHV" } : { year: "https://whop.com/checkout/plan_SmdNnBD2xRWcK", month: "https://whop.com/checkout/plan_dM6NEENKFPXbx" };
+  const PRO_URL = IN_MX ? { year: "https://whop.com/checkout/plan_59675cVr4h7VB", month: "https://whop.com/checkout/plan_2oMTo7JdoZlWH" } : { year: "https://whop.com/checkout/plan_SmdNnBD2xRWcK", month: "https://whop.com/checkout/plan_dM6NEENKFPXbx" };
   if (PRO_URL.year && PRO_URL.month) {
     document.querySelectorAll(".js-pro").forEach(a => { a.href = PRO_URL[a.dataset.plan]; a.hidden = false; });
     document.querySelectorAll(".js-pro-soon").forEach(p => { p.textContent = IN_MX ? "El pago es en Whop y se cobra en pesos: $149 al mes o $1,299 al año. Se renueva solo hasta que canceles." : "El pago es en Whop: US$7.99 al mes o US$69.99 al año. Whop puede mostrarte el precio en la moneda de tu país. Se renueva solo hasta que canceles."; });
