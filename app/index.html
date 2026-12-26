@@ -415,8 +415,8 @@ select{background:var(--panel-2);border:1px solid var(--rule);border-radius:10px
       </div>
       <div class="pro-box" id="proSell">
         <div role="radiogroup" aria-label="Plan" style="display:flex;flex-direction:column;gap:10px">
-          <button class="plan" role="radio" data-plan="year" aria-checked="true"><i></i><span><b>Anual</b><small>Unos $67 al mes. Ahorras $389 al año.</small></span><strong>$799<small>MXN al año</small></strong></button>
-          <button class="plan" role="radio" data-plan="month" aria-checked="false"><i></i><span><b>Mensual</b><small>Lo cancelas cuando quieras.</small></span><strong>$99<small>MXN al mes</small></strong></button>
+          <button class="plan" role="radio" data-plan="year" aria-checked="true"><i></i><span><b>Anual</b><small>Unos $108 al mes. Ahorras $489 al año.</small></span><strong>$1,299<small>MXN al año</small></strong></button>
+          <button class="plan" role="radio" data-plan="month" aria-checked="false"><i></i><span><b>Mensual</b><small>Lo cancelas cuando quieras.</small></span><strong>$149<small>MXN al mes</small></strong></button>
         </div>
         <a class="btn primary" id="proBuy" target="_blank" rel="noopener">Conseguir Fluye Pro</a>
         <p class="pro-note" id="proPriceNote"></p>
@@ -486,10 +486,10 @@ const selling = () => testing || !!(PRO.buy.mx.year && PRO.buy.us.year);
 /* Precio por país: en México, pesos; en los demás, dólares (Whop los pasa a la moneda local). Se decide por la zona horaria y se puede cambiar a mano. */
 const IN_MX = /^(Mexico\/|America\/(Mexico_City|Monterrey|Merida|Cancun|Chihuahua|Ciudad_Juarez|Ojinaga|Mazatlan|Hermosillo|Tijuana|Ensenada|Santa_Isabel|Bahia_Banderas)$)/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || "");
 const PRICES = {
-  mx: { year: ["$799", "MXN al año", "Unos $67 al mes. Ahorras $389 al año."], month: ["$99", "MXN al mes", "Lo cancelas cuando quieras."],
-    note: "El pago se hace en Whop y se cobra en pesos: $799 al año o $99 al mes. Se renueva solo hasta que canceles.", swap: "¿Compras fuera de México? Ver precio en dólares" },
-  us: { year: ["US$39.99", "al año", "Unos US$3.33 al mes. Ahorras US$19.89 al año."], month: ["US$4.99", "al mes", "Lo cancelas cuando quieras."],
-    note: "El pago se hace en Whop: US$39.99 al año o US$4.99 al mes. Whop puede mostrarte el precio en la moneda de tu país. Se renueva solo hasta que canceles.", swap: "¿Compras en México? Ver precio en pesos" }
+  mx: { year: ["$1,299", "MXN al año", "Unos $108 al mes. Ahorras $489 al año."], month: ["$149", "MXN al mes", "Lo cancelas cuando quieras."],
+    note: "El pago se hace en Whop y se cobra en pesos: $1,299 al año o $149 al mes. Se renueva solo hasta que canceles.", swap: "¿Compras fuera de México? Ver precio en dólares" },
+  us: { year: ["US$69.99", "al año", "Unos US$5.83 al mes. Ahorras US$25.89 al año."], month: ["US$7.99", "al mes", "Lo cancelas cuando quieras."],
+    note: "El pago se hace en Whop: US$69.99 al año o US$7.99 al mes. Whop puede mostrarte el precio en la moneda de tu país. Se renueva solo hasta que canceles.", swap: "¿Compras en México? Ver precio en pesos" }
 };
 let zone = IN_MX ? "mx" : "us";
 let lic = store.get("pro", null), voiceUsed = store.get("voiceUsed", []);
