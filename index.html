@@ -277,6 +277,18 @@ footer{padding-block:36px 48px;color:var(--muted);font-size:14px;display:flex;ga
   /* Enlace público de la beta web (en el sitio de GitHub se cambia a "app/"). Vacío: los botones llevan al formulario. */
   const BETA_URL = "app/";
   document.querySelectorAll(".js-try").forEach(a => { const u = BETA_URL || FORM_URL; if (u) { a.href = u; a.target = "_blank"; a.rel = "noopener"; } });
+  /* Desde un anuncio de Facebook, Instagram o TikTok la página abre dentro de esa app, donde la voz no funciona: en Android el botón pasa directo a Chrome. */
+  if (/FBAN|FBAV|FB_IAB|Instagram|BytedanceWebview|musical_ly|TikTok/i.test(navigator.userAgent) && BETA_URL) {
+    const app = new URL(BETA_URL, location.href.split("#")[0]).href;
+    const android = /Android/i.test(navigator.userAgent);
+    document.querySelectorAll(".js-try").forEach(a => {
+      a.removeAttribute("target");
+      if (android) a.href = "intent://" + app.replace(/^https?:\/\//, "") + "#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(app) + ";end";
+    });
+    document.querySelector(".hero .cta-note").textContent = android
+      ? "Se abre en Chrome, sin instalar nada. Es gratis."
+      : "Para que te siga la voz, toca el menú de esta ventana y elige Abrir en el navegador. Es gratis y no se instala nada.";
+  }
 
   /* Precio por país: pesos en México, dólares en los demás (Whop los pasa a la moneda local). */
   const IN_MX = /^(Mexico\/|America\/(Mexico_City|Monterrey|Merida|Cancun|Chihuahua|Ciudad_Juarez|Ojinaga|Mazatlan|Hermosillo|Tijuana|Ensenada|Santa_Isabel|Bahia_Banderas)$)/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || "");
