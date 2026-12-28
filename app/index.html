@@ -383,6 +383,8 @@ select{background:var(--panel-2);border:1px solid var(--rule);border-radius:10px
       <label class="label" for="switchWord">Tu palabra secreta</label>
       <input class="word-in" id="switchWord" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false">
       <p class="small">Mientras lees, di tu palabra secreta y el título de otro guion guardado, por ejemplo: «<span id="switchEx">switch</span>, perros». Elige una palabra que no uses al hablar.</p>
+      <label class="switch"><span>Si no tengo ese tema, mostrar mi guion «General»</span><input type="checkbox" id="generalOn"></label>
+      <p class="small">Está en tu lista de guiones y lo puedes cambiar. Donde escribas {tema} aparece el tema que pediste.</p>
     </div>
     <label class="switch" id="camRow"><span>Cámara de fondo y grabación</span><input type="checkbox" id="camOn"></label>
     <button class="btn" id="proBtn2" style="justify-content:center">Fluye Pro</button>
@@ -551,6 +553,22 @@ if (!Array.isArray(scripts) || !scripts.length) scripts = [SAMPLE];
 let currentId = store.get("current", scripts[0].id);
 if (!scripts.find(s => s.id === currentId)) currentId = scripts[0].id;
 const cur = () => scripts.find(s => s.id === currentId);
+/* Guion general: sale cuando se pide con la voz un tema que no está guardado. {tema} se cambia por lo que se pidió. */
+const GENERAL = {
+  id: "general",
+  title: "General",
+  body: `Gracias por la pregunta. Sobre {tema} quiero ser claro y directo.
+
+Es un tema que le importa a mucha gente y merece una respuesta seria, no una frase para salir del paso.
+
+[PAUSA]
+
+Primero hay que escuchar a quienes lo viven todos los días. Después, revisar los datos. Y con eso en la mano, tomar una decisión.
+
+Lo que sí les digo hoy es que ==no voy a prometer algo que no pueda cumplir==.`,
+  updated: 0
+};
+const general = () => scripts.find(s => s.id === GENERAL.id);
 const saveScripts = () => { store.set("scripts", scripts); store.set("current", currentId); };
 
 const titleEl = $("title"), scriptEl = $("script");
@@ -584,6 +602,7 @@ function deleteScript(id, row, d) {
   scripts = scripts.filter(s => s.id !== id);
   if (!scripts.length) scripts = [{ ...SAMPLE, updated: Date.now() }];
   if (currentId === id) currentId = scripts[0].id;
+  if (id === GENERAL.id) { S.generalOn = false; saveS(); syncControls(); }
   saveScripts(); loadCurrent(); renderLib();
 }
 function loadCurrent() { const s = cur(); titleEl.value = s.title; scriptEl.value = s.body; renderMeta(); }
@@ -608,9 +627,11 @@ $("fileInput").onchange = async (e) => {
 loadCurrent(); renderLib();
 
 /* ---------------- Ajustes ---------------- */
-const DEF = { mode: "voice", lang: "es-MX", speed: 6, size: (window.innerWidth < 600 ? 36 : 56), margin: 8, leading: 1.4, linePos: 32, color: "#F2F0EB", mirrorH: false, mirrorV: false, dimRead: true, countdownOn: true, switchOn: true, switchWord: "switch" };
+const DEF = { mode: "voice", lang: "es-MX", speed: 6, size: (window.innerWidth < 600 ? 36 : 56), margin: 8, leading: 1.4, linePos: 32, color: "#F2F0EB", mirrorH: false, mirrorV: false, dimRead: true, countdownOn: true, switchOn: true, switchWord: "switch", generalOn: true };
 const S = Object.assign({}, DEF, store.get("settings", {}));
 const saveS = () => store.set("settings", S);
+function addGeneral() { if (S.generalOn && !general()) { scripts.push({ ...GENERAL }); saveScripts(); renderLib(); } }
+addGeneral();
 
 /* ---------------- Texto normalizado y coincidencias ---------------- */
 const norm = (w) => w.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9ñ]/g, "");
@@ -656,7 +677,8 @@ const P = $("prompter"), textEl = $("text"), stage = $("stage");
 let pos = 0, anchor = 0, y = 0, yTarget = 0, tops = [], running = false, counting = false;
 let startedAt = 0, elapsedBefore = 0, lastHeard = 0, lastRendered = -1, userDrag = false;
 
-function buildText(body) {
+function buildText(body, tema) {
+  body = body.replace(/\{tema\}/gi, () => tema || "este tema");
   textEl.innerHTML = ""; words = [];
   const paras = body.replace(/\r/g, "").split(/\n+/).filter(p => p.trim());
   for (const para of paras) {
@@ -788,7 +810,7 @@ function onPartial(text) {
   heardVoice(text);
   if (!running || counting || S.mode !== "voice") return;
   lastHeard = performance.now();
-  const toks = topicCommand(tokenize(text), false); if (!toks.length) return;
+  const toks = topicCommand(tokenize(text), false, text); if (!toks.length) return;
   const p = align(toks, anchor);
   if (p > pos) { pos = p; setTargetFromPos(false); paintWords(); checkEnd(); }
 }
@@ -796,7 +818,7 @@ function onFinal(text) {
   heardVoice(text);
   if (!running || counting || S.mode !== "voice") return;
   lastHeard = performance.now();
-  const p = align(topicCommand(tokenize(text), true), anchor);
+  const p = align(topicCommand(tokenize(text), true, text), anchor);
   pos = Math.max(pos, p); anchor = pos;
   setTargetFromPos(false); paintWords(); checkEnd();
 }
@@ -806,7 +828,7 @@ function checkEnd() { if (pos >= words.length && words.length) setTimeout(() => 
    «switch, perros»: al oír la palabra secreta, lo que sigue es el título de otro guion guardado.
    asking: ya oímos la palabra y falta el tema. armed: además, esa frase ya terminó y el tema puede venir en la siguiente.
    utter: el tema ya cambió, pero el reconocedor sigue mandando la misma frase. */
-const sw = { asking: false, armed: false, utter: false, timer: 0 };
+const sw = { asking: false, armed: false, utter: false, timer: 0, tema: "" };   // tema: el que se pidió al abrir el guion general
 const SWITCH_HEARD = ["suich", "suiche", "suicha", "suits"];   // como a veces se escribe «switch» en español
 const TOPIC_STOP = new Set("a al el la los las un una unos unas de del y o en con mi mis su sus que sobre acerca para por es ahora vamos quiero hablar hablemos habla hablame cargame carga pon ponme cambia cambiame cambio tema temas guion bueno eh este ver".split(" "));
 const NUMS = { uno: "1", dos: "2", tres: "3", cuatro: "4", cinco: "5", seis: "6", siete: "7", ocho: "8", nueve: "9", diez: "10" };
@@ -833,12 +855,14 @@ function findTopic(toks, loose, inBody) {
     const all = tokenize(s.title || ""), title = all.filter(t => !TOPIC_STOP.has(t)), t = title.length ? title : all;
     for (let k = 0; k < Math.min(said.length, loose ? 3 : 1); k++) {
       const left = [...t]; let hits = 0, end = 0;
-      for (let m = k; m < said.length; m++) { const j = left.findIndex(w => eq(said[m].t, w)); if (j < 0) break; left.splice(j, 1); hits++; end = said[m].i + 1; }
+      for (let m = k; m < said.length; m++) { let j = left.findIndex(w => eq(said[m].t, w));
+        if (j < 0 && loose && said[m + 1]) { j = left.findIndex(w => same(said[m].t + said[m + 1].t, w)); if (j >= 0) m++; }   // «foba proa»
+        if (j < 0) break; left.splice(j, 1); hits++; end = said[m].i + 1; }
       if (hits) { found.push({ s, end, score: hits * 10 - k * 3 - left.length * 0.5 }); break; }
     }
   }
   if (!found.length && loose && inBody && said.length && said[0].t.length >= 4) {
-    for (const s of scripts) { const n = tokenize(s.body).filter(w => sameWord(w, said[0].t)).length; if (n >= 2) found.push({ s, end: said[0].i + 1, score: n }); }
+    for (const s of scripts) { if (s.id === GENERAL.id) continue; const n = tokenize(s.body).filter(w => sameWord(w, said[0].t)).length; if (n >= 2) found.push({ s, end: said[0].i + 1, score: n }); }
   }
   return found.sort((a, b) => b.score - a.score);
 }
@@ -853,8 +877,17 @@ function askTopic(msg, list, armed) {
   if (!sw.asking || $("topicsMsg").textContent !== msg || armed) showTopics(msg, list, false, 8000);
   sw.asking = true; sw.armed = sw.armed || armed;
 }
-function switchTo(s) {
-  if (s.id === currentId) { stopAsking(); return true; }
+/* Separa el tema pedido de lo que ya es lectura del guion general. */
+function askedTopic(toks, raw) {
+  const from = topicWords(toks)[0].i, first = tokenize(general().body)[0];
+  let end = from + 1;
+  while (end < toks.length && end - from < 5 && !same(toks[end], first)) end++;
+  const rest = end;
+  while (end - 1 > from && TOPIC_STOP.has(toks[end - 1])) end--;
+  return { key: toks[from], tema: raw.slice(from, end).join(" "), rest: toks.slice(rest) };
+}
+function switchTo(s, tema) {
+  if (s.id === currentId && !tema) { stopAsking(); return true; }
   const name = s.title || "Sin título";
   sw.asking = sw.armed = false;
   if (!countWords(s.body)) { showTopics(`«${name}» está vacío`, [], false, 3000); return false; }
@@ -862,15 +895,15 @@ function switchTo(s) {
   if (!canVoice()) { currentId = before; loadCurrent(); showTopics(`Para leer «${name}» con tu voz necesitas Fluye Pro`, [], false, 5000); return false; }
   saveScripts(); renderLib();
   spoken.push(...words.filter(w => w.t != null));
-  buildText(s.body);
+  buildText(s.body, tema);
   pos = anchor = 0; lastRendered = -1; lastStampPos = 0; lastStampT = elapsed();
   voice.counted = false; voice.switched = true;
   applyLook(); measure(); paintWords();
-  showTopics(name, [], true, 1600);
+  showTopics(tema ? `${name}: ${tema}` : name, [], true, 1600);
   return true;
 }
 /* Recibe lo que se oyó, atiende la orden si la hay y devuelve solo las palabras que son lectura del guion. */
-function topicCommand(toks, final) {
+function topicCommand(toks, final, text) {
   if (!S.switchOn || !toks.length) return toks;
   const hit = findSecret(toks), utter = sw.utter;
   if (final) sw.utter = false;
@@ -880,8 +913,18 @@ function topicCommand(toks, final) {
   if (!n) { if (!utter) askTopic("¿De qué tema?", otherTopics(), final); return before; }
   const loose = final || n >= 4, found = findTopic(after, loose, !!hit);
   if (!found.length) {
+    const g = S.generalOn && general(), raw = (text.match(/[\p{L}\p{N}]+/gu) || []).filter(norm);
+    const ask = g && countWords(g.body) ? askedTopic(after, raw.slice(hit ? hit.end : 0)) : null;
+    if (ask && currentId === GENERAL.id && sw.tema === ask.key && (hit || utter)) { if (sw.asking) stopAsking(); return ask.rest; }   // la misma orden, repetida
     if (utter || !loose) return before;
-    if (!hit) { stopAsking(); return toks; }
+    /* Sin la palabra secreta en esta frase: o siguió leyendo su guion, o por fin dijo el tema. */
+    if (!hit && (!ask || n > 5 || align(toks, anchor) - anchor >= 2)) { stopAsking(); return toks; }
+    if (ask) {
+      if (!final && n < 5) return before;
+      if (!switchTo(g, ask.tema)) return before;
+      sw.tema = ask.key; sw.utter = !final;
+      return ask.rest;
+    }
     sw.asking = sw.armed = false;
     showTopics(`No tengo un guion de «${topicWords(after).slice(0, 3).map(x => x.t).join(" ")}»`, otherTopics(), false, 5000);
     return before;
@@ -1187,7 +1230,7 @@ function syncControls() {
   $("margin").value = S.margin; $("marginOut").textContent = S.margin + "%";
   $("leading").value = S.leading; $("leadingOut").textContent = (+S.leading).toFixed(2);
   $("linePos").value = S.linePos; $("linePosOut").textContent = S.linePos + "%";
-  $("mirrorH").checked = S.mirrorH; $("mirrorV").checked = S.mirrorV; $("dimRead").checked = S.dimRead; $("countdownOn").checked = S.countdownOn; $("switchOn").checked = S.switchOn;
+  $("mirrorH").checked = S.mirrorH; $("mirrorV").checked = S.mirrorV; $("dimRead").checked = S.dimRead; $("countdownOn").checked = S.countdownOn; $("switchOn").checked = S.switchOn; $("generalOn").checked = S.generalOn;
   $("switchField").hidden = !S.switchOn; $("switchEx").textContent = S.switchWord.trim() || "switch";
   if (document.activeElement !== $("switchWord")) $("switchWord").value = S.switchWord;
   document.querySelectorAll("#swatches button").forEach(b => b.setAttribute("aria-pressed", b.dataset.color === S.color));
@@ -1202,7 +1245,8 @@ $("lang").onchange = (e) => { S.lang = e.target.value; saveS(); if (running && S
 [["speed", 1], ["size", 1], ["margin", 1], ["leading", 1], ["linePos", 1]].forEach(([id]) => {
   $(id).addEventListener("input", (e) => { S[id] = +e.target.value; saveS(); syncControls(); applyLook(); });
 });
-["mirrorH", "mirrorV", "dimRead", "countdownOn", "switchOn"].forEach(id => $(id).onchange = (e) => { S[id] = e.target.checked; saveS(); applyLook(); syncControls(); });
+["mirrorH", "mirrorV", "dimRead", "countdownOn", "switchOn", "generalOn"].forEach(id => $(id).onchange = (e) => { S[id] = e.target.checked; saveS(); applyLook(); syncControls(); });
+$("generalOn").addEventListener("change", addGeneral);
 document.querySelectorAll("#swatches button").forEach(b => b.onclick = () => { S.color = b.dataset.color; saveS(); syncControls(); applyLook(); });
 $("switchWord").addEventListener("input", (e) => { S.switchWord = e.target.value; saveS(); syncControls(); });
 $("switchWord").addEventListener("blur", () => { if (!tokenize(S.switchWord).length) S.switchWord = "switch"; saveS(); syncControls(); });
