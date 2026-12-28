@@ -115,6 +115,14 @@ button{cursor:pointer}
 .chip.err .dot{background:var(--danger)}
 .heard{position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 62px);max-width:min(92vw,640px);font-size:13px;color:var(--muted);background:rgba(0,0,0,.35);border-radius:10px;padding:4px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:5;pointer-events:none}
 .heard b{color:var(--live);font-weight:700}
+.topics{position:absolute;inset:0;display:grid;place-items:center;padding:24px;z-index:5;pointer-events:none}
+.topics-card{background:var(--panel);border:1px solid var(--rule);border-radius:18px;padding:20px 24px;max-width:min(92vw,560px);max-height:70vh;overflow:hidden;display:flex;flex-direction:column;gap:14px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.topics-card p{margin:0;font-family:var(--f-display);font-weight:800;font-size:clamp(24px,5vw,38px);line-height:1.1;overflow-wrap:anywhere}
+.topics.ok p{color:var(--live)}
+.topics-list{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;overflow-y:auto;pointer-events:auto}
+.topics-list:empty{display:none}
+.topics-list button{background:var(--panel-2);border:1px solid var(--rule);border-radius:999px;padding:9px 16px;font-weight:700;font-size:17px;min-height:44px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.word-in{background:var(--panel-2);border:1px solid var(--rule);border-radius:10px;padding:10px 12px;font-size:16px;width:100%}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(79,209,165,.6)}70%{box-shadow:0 0 0 8px rgba(79,209,165,0)}100%{box-shadow:0 0 0 0 rgba(79,209,165,0)}}
 .hud-top .spacer{flex:1}
 .stat{font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted);white-space:nowrap}
@@ -263,6 +271,7 @@ select{background:var(--panel-2);border:1px solid var(--rule);border-radius:10px
 
   <section class="features" aria-label="Qué hace Fluye">
     <div class="feat"><h3>Avanza cuando hablas</h3><p>Reconoce tu voz en español y mueve el texto palabra por palabra. Si te detienes, espera. Si improvisas, te encuentra.</p></div>
+    <div class="feat"><h3>Cambia de tema con la voz</h3><p>Di tu palabra secreta y el título de otro guion: «switch, perros». El texto cambia sin tocar la pantalla.</p></div>
     <div class="feat"><h3>Listo para el estudio</h3><p>Modo espejo para cristal de teleprompter, línea de lectura ajustable, control con teclado o clicker Bluetooth.</p></div>
     <div class="feat"><h3>Sin cuentas ni marcas de agua</h3><p>Tus guiones se guardan en tu dispositivo. Toca cualquier palabra para saltar a ella.</p></div>
   </section>
@@ -275,6 +284,7 @@ select{background:var(--panel-2);border:1px solid var(--rule);border-radius:10px
   <div class="readline" id="readline"></div>
   <div class="progress" id="progress"></div>
   <div class="heard" id="heard" hidden></div>
+  <div class="topics" id="topics" hidden><div class="topics-card"><p id="topicsMsg" role="status"></p><div class="topics-list" id="topicsList"></div></div></div>
 
   <div class="hud hud-top">
     <button class="ctl" id="exitBtn" title="Volver al editor (Esc)" aria-label="Volver al editor">
@@ -368,6 +378,14 @@ select{background:var(--panel-2);border:1px solid var(--rule);border-radius:10px
     <label class="switch"><span>Voltear vertical</span><input type="checkbox" id="mirrorV"></label>
     <label class="switch"><span>Atenuar lo que ya leíste</span><input type="checkbox" id="dimRead"></label>
     <label class="switch"><span>Cuenta regresiva 3, 2, 1</span><input type="checkbox" id="countdownOn"></label>
+    <label class="switch"><span>Cambiar de tema con la voz</span><input type="checkbox" id="switchOn"></label>
+    <div class="field" id="switchField">
+      <label class="label" for="switchWord">Tu palabra secreta</label>
+      <input class="word-in" id="switchWord" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <p class="small">Mientras lees, di tu palabra secreta y el título de otro guion guardado, por ejemplo: «<span id="switchEx">switch</span>, perros». Elige una palabra que no uses al hablar.</p>
+      <label class="switch"><span>Si no tengo ese tema, mostrar mi guion «General»</span><input type="checkbox" id="generalOn"></label>
+      <p class="small">Está en tu lista de guiones y lo puedes cambiar. Donde escribas {tema} aparece el tema que pediste.</p>
+    </div>
     <label class="switch" id="camRow"><span>Cámara de fondo y grabación</span><input type="checkbox" id="camOn"></label>
     <button class="btn" id="proBtn2" style="justify-content:center">Fluye Pro</button>
     <p class="small">Atajos: Espacio inicia o pausa, flechas y Re Pág/Av Pág mueven el texto, + y − cambian la letra, M espejo, Esc sale. Funcionan con la mayoría de los clickers Bluetooth.</p>
@@ -535,6 +553,22 @@ if (!Array.isArray(scripts) || !scripts.length) scripts = [SAMPLE];
 let currentId = store.get("current", scripts[0].id);
 if (!scripts.find(s => s.id === currentId)) currentId = scripts[0].id;
 const cur = () => scripts.find(s => s.id === currentId);
+/* Guion general: sale cuando se pide con la voz un tema que no está guardado. {tema} se cambia por lo que se pidió. */
+const GENERAL = {
+  id: "general",
+  title: "General",
+  body: `Gracias por la pregunta. Sobre {tema} quiero ser claro y directo.
+
+Es un tema que le importa a mucha gente y merece una respuesta seria, no una frase para salir del paso.
+
+[PAUSA]
+
+Primero hay que escuchar a quienes lo viven todos los días. Después, revisar los datos. Y con eso en la mano, tomar una decisión.
+
+Lo que sí les digo hoy es que ==no voy a prometer algo que no pueda cumplir==.`,
+  updated: 0
+};
+const general = () => scripts.find(s => s.id === GENERAL.id);
 const saveScripts = () => { store.set("scripts", scripts); store.set("current", currentId); };
 
 const titleEl = $("title"), scriptEl = $("script");
@@ -568,6 +602,7 @@ function deleteScript(id, row, d) {
   scripts = scripts.filter(s => s.id !== id);
   if (!scripts.length) scripts = [{ ...SAMPLE, updated: Date.now() }];
   if (currentId === id) currentId = scripts[0].id;
+  if (id === GENERAL.id) { S.generalOn = false; saveS(); syncControls(); }
   saveScripts(); loadCurrent(); renderLib();
 }
 function loadCurrent() { const s = cur(); titleEl.value = s.title; scriptEl.value = s.body; renderMeta(); }
@@ -592,9 +627,11 @@ $("fileInput").onchange = async (e) => {
 loadCurrent(); renderLib();
 
 /* ---------------- Ajustes ---------------- */
-const DEF = { mode: "voice", lang: "es-MX", speed: 6, size: (window.innerWidth < 600 ? 36 : 56), margin: 8, leading: 1.4, linePos: 32, color: "#F2F0EB", mirrorH: false, mirrorV: false, dimRead: true, countdownOn: true };
+const DEF = { mode: "voice", lang: "es-MX", speed: 6, size: (window.innerWidth < 600 ? 36 : 56), margin: 8, leading: 1.4, linePos: 32, color: "#F2F0EB", mirrorH: false, mirrorV: false, dimRead: true, countdownOn: true, switchOn: true, switchWord: "switch", generalOn: true };
 const S = Object.assign({}, DEF, store.get("settings", {}));
 const saveS = () => store.set("settings", S);
+function addGeneral() { if (S.generalOn && !general()) { scripts.push({ ...GENERAL }); saveScripts(); renderLib(); } }
+addGeneral();
 
 /* ---------------- Texto normalizado y coincidencias ---------------- */
 const norm = (w) => w.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9ñ]/g, "");
@@ -640,7 +677,8 @@ const P = $("prompter"), textEl = $("text"), stage = $("stage");
 let pos = 0, anchor = 0, y = 0, yTarget = 0, tops = [], running = false, counting = false;
 let startedAt = 0, elapsedBefore = 0, lastHeard = 0, lastRendered = -1, userDrag = false;
 
-function buildText(body) {
+function buildText(body, tema) {
+  body = body.replace(/\{tema\}/gi, () => tema || "este tema");
   textEl.innerHTML = ""; words = [];
   const paras = body.replace(/\r/g, "").split(/\n+/).filter(p => p.trim());
   for (const para of paras) {
@@ -675,6 +713,7 @@ function applyLook() {
   textEl.classList.toggle("dim", S.dimRead);
   stage.style.transform = `scale(${S.mirrorH ? -1 : 1}, ${S.mirrorV ? -1 : 1})`;
   $("readline").style.top = (S.mirrorV ? 100 - S.linePos : S.linePos) + "%";
+  $("topics").style.transform = stage.style.transform;
   $("mirrorBtn").setAttribute("aria-pressed", S.mirrorH);
   requestAnimationFrame(measure);
 }
@@ -697,6 +736,7 @@ function posFromY() {
   while (ans > 0 && Math.abs(tops[ans - 1] - tops[ans]) < 2) ans--;
   return ans;
 }
+let spoken = [];   // palabras ya dichas de los guiones anteriores en la misma toma
 let lastStampPos = 0, lastStampT = 0, recorder = null, recT0 = 0;
 function stampTimes() {
   if (!running || counting || !startedAt) return;
@@ -760,23 +800,145 @@ const elapsed = () => (elapsedBefore + (running && !counting && startedAt ? (per
 /* ---------------- Voz ---------------- */
 let voice = { kind: null, d: null, rec: null, want: false, why: "", heardAny: false, restarts: 0, netErr: 0, startedAt: 0 };
 let partialSeen = "";
+function heardVoice(text) {
+  if (!running || S.mode !== "voice") return;
+  /* Tras un cambio de tema, el guion nuevo cuenta hasta que de verdad se empieza a leer. */
+  if (!voice.counted && (!voice.switched || pos >= 3)) { voice.counted = true; countVoice(); }
+  voice.heardAny = true; showHeard(text);
+}
 function onPartial(text) {
-  if (running && S.mode === "voice") { if (!voice.counted) { voice.counted = true; countVoice(); } voice.heardAny = true; showHeard(text); }
+  heardVoice(text);
   if (!running || counting || S.mode !== "voice") return;
   lastHeard = performance.now();
-  const toks = tokenize(text); if (!toks.length) return;
+  const toks = topicCommand(tokenize(text), false, text); if (!toks.length) return;
   const p = align(toks, anchor);
   if (p > pos) { pos = p; setTargetFromPos(false); paintWords(); checkEnd(); }
 }
 function onFinal(text) {
-  if (running && S.mode === "voice") { if (!voice.counted) { voice.counted = true; countVoice(); } voice.heardAny = true; showHeard(text); }
+  heardVoice(text);
   if (!running || counting || S.mode !== "voice") return;
   lastHeard = performance.now();
-  const p = align(tokenize(text), anchor);
+  const p = align(topicCommand(tokenize(text), true, text), anchor);
   pos = Math.max(pos, p); anchor = pos;
   setTargetFromPos(false); paintWords(); checkEnd();
 }
-function checkEnd() { if (pos >= words.length && words.length) setTimeout(finish, 900); }
+function checkEnd() { if (pos >= words.length && words.length) setTimeout(() => { if (pos >= words.length && !sw.asking) finish(); }, 900); }
+
+/* ---------------- Cambiar de tema con la voz ----------------
+   «switch, perros»: al oír la palabra secreta, lo que sigue es el título de otro guion guardado.
+   asking: ya oímos la palabra y falta el tema. armed: además, esa frase ya terminó y el tema puede venir en la siguiente.
+   utter: el tema ya cambió, pero el reconocedor sigue mandando la misma frase. */
+const sw = { asking: false, armed: false, utter: false, timer: 0, tema: "" };   // tema: el que se pidió al abrir el guion general
+const SWITCH_HEARD = ["suich", "suiche", "suicha", "suits"];   // como a veces se escribe «switch» en español
+const TOPIC_STOP = new Set("a al el la los las un una unos unas de del y o en con mi mis su sus que sobre acerca para por es ahora vamos quiero hablar hablemos habla hablame cargame carga pon ponme cambia cambiame cambio tema temas guion bueno eh este ver".split(" "));
+const NUMS = { uno: "1", dos: "2", tres: "3", cuatro: "4", cinco: "5", seis: "6", siete: "7", ocho: "8", nueve: "9", diez: "10" };
+const secret = () => { const t = tokenize(S.switchWord); return t.length ? t : ["switch"]; };
+const isSecret = (w, k) => w === k || (k === "switch" && (lev(w, k) <= 1 || SWITCH_HEARD.includes(w)));
+/* Última vez que se dijo la palabra secreta. Si el propio guion la trae por aquí, se está leyendo y no es una orden. */
+function findSecret(toks) {
+  const key = secret();
+  for (let i = toks.length - key.length; i >= 0; i--) {
+    if (!key.every((k, j) => isSecret(toks[i + j], k))) continue;
+    const near = words.slice(anchor, anchor + toks.length + 14);
+    if (!sw.utter && near.some((_, n) => key.every((k, j) => near[n + j] && isSecret(near[n + j].n, k)))) return null;
+    return { at: i, end: i + key.length };
+  }
+  return null;
+}
+const sameWord = (a, b) => { a = NUMS[a] || a; b = NUMS[b] || b; return a === b || a + "s" === b || b + "s" === a || a + "es" === b || b + "es" === a; };
+const topicWords = (toks) => toks.map((t, i) => ({ t, i })).filter(x => !TOPIC_STOP.has(x.t));
+/* Busca el guion por su título; si la frase ya terminó, también acepta palabras mal oídas y busca dentro del texto. */
+function findTopic(toks, loose, inBody) {
+  const said = topicWords(toks), eq = loose ? (a, b) => sameWord(a, b) || same(a, b) : sameWord;
+  const found = [];
+  for (const s of scripts) {
+    const all = tokenize(s.title || ""), title = all.filter(t => !TOPIC_STOP.has(t)), t = title.length ? title : all;
+    for (let k = 0; k < Math.min(said.length, loose ? 3 : 1); k++) {
+      const left = [...t]; let hits = 0, end = 0;
+      for (let m = k; m < said.length; m++) { let j = left.findIndex(w => eq(said[m].t, w));
+        if (j < 0 && loose && said[m + 1]) { j = left.findIndex(w => same(said[m].t + said[m + 1].t, w)); if (j >= 0) m++; }   // «foba proa»
+        if (j < 0) break; left.splice(j, 1); hits++; end = said[m].i + 1; }
+      if (hits) { found.push({ s, end, score: hits * 10 - k * 3 - left.length * 0.5 }); break; }
+    }
+  }
+  if (!found.length && loose && inBody && said.length && said[0].t.length >= 4) {
+    for (const s of scripts) { if (s.id === GENERAL.id) continue; const n = tokenize(s.body).filter(w => sameWord(w, said[0].t)).length; if (n >= 2) found.push({ s, end: said[0].i + 1, score: n }); }
+  }
+  return found.sort((a, b) => b.score - a.score);
+}
+function showTopics(msg, list, ok, ms) {
+  $("topicsMsg").textContent = msg; $("topics").classList.toggle("ok", !!ok);
+  $("topicsList").replaceChildren(...(list || []).slice(0, 8).map(s => { const b = document.createElement("button"); b.textContent = s.title || "Sin título"; b.onclick = () => switchTo(s); return b; }));
+  $("topics").hidden = false; clearTimeout(sw.timer); sw.timer = setTimeout(stopAsking, ms);
+}
+function stopAsking() { const was = sw.asking; sw.asking = sw.armed = false; clearTimeout(sw.timer); $("topics").hidden = true; if (was && running) checkEnd(); }
+const otherTopics = () => scripts.filter(s => s.id !== currentId && countWords(s.body)).sort((a, b) => b.updated - a.updated);
+function askTopic(msg, list, armed) {
+  if (!sw.asking || $("topicsMsg").textContent !== msg || armed) showTopics(msg, list, false, 8000);
+  sw.asking = true; sw.armed = sw.armed || armed;
+}
+/* Separa el tema pedido de lo que ya es lectura del guion general. */
+function askedTopic(toks, raw) {
+  const from = topicWords(toks)[0].i, first = tokenize(general().body)[0];
+  let end = from + 1;
+  while (end < toks.length && end - from < 5 && !same(toks[end], first)) end++;
+  const rest = end;
+  while (end - 1 > from && TOPIC_STOP.has(toks[end - 1])) end--;
+  return { key: toks[from], tema: raw.slice(from, end).join(" "), rest: toks.slice(rest) };
+}
+function switchTo(s, tema) {
+  if (s.id === currentId && !tema) { stopAsking(); return true; }
+  const name = s.title || "Sin título";
+  sw.asking = sw.armed = false;
+  if (!countWords(s.body)) { showTopics(`«${name}» está vacío`, [], false, 3000); return false; }
+  const before = currentId; currentId = s.id; loadCurrent();
+  if (!canVoice()) { currentId = before; loadCurrent(); showTopics(`Para leer «${name}» con tu voz necesitas Fluye Pro`, [], false, 5000); return false; }
+  saveScripts(); renderLib();
+  spoken.push(...words.filter(w => w.t != null));
+  buildText(s.body, tema);
+  pos = anchor = 0; lastRendered = -1; lastStampPos = 0; lastStampT = elapsed();
+  voice.counted = false; voice.switched = true;
+  applyLook(); measure(); paintWords();
+  showTopics(tema ? `${name}: ${tema}` : name, [], true, 1600);
+  return true;
+}
+/* Recibe lo que se oyó, atiende la orden si la hay y devuelve solo las palabras que son lectura del guion. */
+function topicCommand(toks, final, text) {
+  if (!S.switchOn || !toks.length) return toks;
+  const hit = findSecret(toks), utter = sw.utter;
+  if (final) sw.utter = false;
+  if (!hit && !sw.armed && !utter) { if (sw.asking) stopAsking(); return toks; }
+  const before = hit && !utter ? toks.slice(0, hit.at) : [], after = hit ? toks.slice(hit.end) : toks;
+  const n = topicWords(after).length;
+  if (!n) { if (!utter) askTopic("¿De qué tema?", otherTopics(), final); return before; }
+  const loose = final || n >= 4, found = findTopic(after, loose, !!hit);
+  if (!found.length) {
+    const g = S.generalOn && general(), raw = (text.match(/[\p{L}\p{N}]+/gu) || []).filter(norm);
+    const ask = g && countWords(g.body) ? askedTopic(after, raw.slice(hit ? hit.end : 0)) : null;
+    if (ask && currentId === GENERAL.id && sw.tema === ask.key && (hit || utter)) { if (sw.asking) stopAsking(); return ask.rest; }   // la misma orden, repetida
+    if (utter || !loose) return before;
+    /* Sin la palabra secreta en esta frase: o siguió leyendo su guion, o por fin dijo el tema. */
+    if (!hit && (!ask || n > 5 || align(toks, anchor) - anchor >= 2)) { stopAsking(); return toks; }
+    if (ask) {
+      if (!final && n < 5) return before;
+      if (!switchTo(g, ask.tema)) return before;
+      sw.tema = ask.key; sw.utter = !final;
+      return ask.rest;
+    }
+    sw.asking = sw.armed = false;
+    showTopics(`No tengo un guion de «${topicWords(after).slice(0, 3).map(x => x.t).join(" ")}»`, otherTopics(), false, 5000);
+    return before;
+  }
+  const best = found[0], rest = after.slice(best.end);
+  if (best.s.id === currentId && (utter || loose)) { if (sw.asking) stopAsking(); return rest; }
+  if (utter) return [];
+  if (found.length > 1 && !loose) return before;   // puede faltar una palabra del título: espera
+  if (found.length > 1 && found[1].score === best.score) { askTopic("¿Cuál de estos?", found.filter(f => f.score === best.score).map(f => f.s), final); return before; }
+  if (best.s.id === currentId) return before;
+  if (!switchTo(best.s)) return before.length && final ? before : [];
+  sw.utter = !final;
+  return rest;
+}
 
 async function initVoice() {
   const eng = $("engine");
@@ -845,6 +1007,7 @@ function voiceStart() {
     };
     rec.onresult = ((orig) => (e) => { voice.heardAny = true; voice.restarts = 0; orig(e); })(rec.onresult);
     rec.onend = () => {
+      sw.utter = false;
       if (!(voice.want && voice.rec === rec)) return;
       if (++voice.restarts > 8 && !voice.heardAny) return voiceFail("No te oigo", "El reconocimiento de voz se cierra solo y no me llega nada. Revisa el micrófono y usa Google Chrome o Microsoft Edge.");
       setTimeout(() => { if (voice.want && voice.rec === rec) { try { rec.start(); } catch {} } }, 120);
@@ -875,6 +1038,7 @@ function voiceStop() {
 function setStatus(kind, text) { const c = $("status"); c.className = "chip" + (kind ? " " + kind : ""); $("statusText").textContent = text; }
 function updateStatus() {
   const silent = performance.now() - lastHeard;
+  if (sw.asking) { setStatus("wait", "¿Qué tema?"); return; }
   if (!voice.heardAny && startedAt && performance.now() - startedAt > 8000) setStatus("err", "No te oigo");
   else if (silent < 1600) setStatus("live", "Escuchando");
   else setStatus("wait", "Te espero…");
@@ -893,7 +1057,7 @@ function start() {
   if (S.mode === "manual") { toast("En modo manual desliza el texto con el dedo, la rueda o las flechas."); return; }
   if (S.mode === "voice" && !canVoice()) { openPro("voice"); return; }
   if (S.mode === "voice" && !voiceStart()) return;   // micrófono primero, dentro del gesto
-  voice.counted = false; running = true; lastHeard = performance.now() - 2000; voice.heardAny = false;
+  voice.counted = voice.switched = false; running = true; lastHeard = performance.now() - 2000; voice.heardAny = false;
   if (pos >= words.length) jumpTo(0, true);
   requestWake();
   paintGo();
@@ -910,6 +1074,7 @@ function start() {
 function pause(fromEngine) {
   if (running && !counting && startedAt) elapsedBefore += performance.now() - startedAt;
   startedAt = 0; running = false; counting = false; $("countdown").hidden = true;
+  stopAsking(); sw.utter = false;
   if (!fromEngine) voiceStop(); else if (voice.kind === "native") voiceStop();
   paintGo(); showHud();
   if (!$("status").classList.contains("err")) setStatus("", "En pausa");
@@ -919,17 +1084,19 @@ function finish() {
   if (!running) return;
   const secs = elapsed(); pause(false);
   $("fTime").textContent = fmtTime(secs);
-  $("fWords").textContent = words.length;
-  const wpm = secs > 5 ? Math.round(words.length / (secs / 60)) : 0;
+  const total = spoken.length + words.length;
+  $("fWords").textContent = total;
+  const wpm = secs > 5 ? Math.round(total / (secs / 60)) : 0;
   $("fWpm").textContent = wpm;
   $("fNote").textContent = wpm ? (wpm > 170 ? "Vas rápido. Para video, entre 130 y 160 palabras por minuto se entiende mejor." : wpm < 110 ? "Ritmo pausado. Ideal para temas técnicos o tutoriales." : "Buen ritmo para video y redes.") : "";
-  $("fSrt").hidden = !words.some(w => w.t != null);
+  $("fSrt").hidden = ![...spoken, ...words].some(w => w.t != null);
   $("finish").hidden = false;
 }
 function buildSrt() {
   const ts = (x) => { const ms = Math.max(0, Math.round(x * 1000)); const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60; return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},${String(ms % 1000).padStart(3, "0")}`; };
-  const onVideo = words.some(w => w.v != null);   // si hubo grabación, los tiempos son los del video
-  const timed = words.filter(w => (onVideo ? w.v : w.t) != null).map(w => ({ raw: w.raw, t: onVideo ? w.v : w.t })); const cues = []; let cur = [];
+  const all = [...spoken, ...words];
+  const onVideo = all.some(w => w.v != null);   // si hubo grabación, los tiempos son los del video
+  const timed = all.filter(w => (onVideo ? w.v : w.t) != null).map(w => ({ raw: w.raw, t: onVideo ? w.v : w.t })); const cues = []; let cur = [];
   timed.forEach((w, i) => {
     cur.push(w);
     const nx = timed[i + 1];
@@ -951,7 +1118,7 @@ $("fSrt").onclick = async () => {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], { type: "application/x-subrip" })); a.download = filename;
   document.body.append(a); a.click(); a.remove(); toast("Subtítulos guardados en tus descargas.");
 };
-$("fAgain").onclick = () => { $("finish").hidden = true; elapsedBefore = 0; words.forEach(w => w.t = null); $("clock").textContent = "0:00"; jumpTo(0, true); };
+$("fAgain").onclick = () => { $("finish").hidden = true; elapsedBefore = 0; spoken = []; words.forEach(w => w.t = null); $("clock").textContent = "0:00"; jumpTo(0, true); };
 $("fClose").onclick = () => { $("finish").hidden = true; };
 
 let wake = null;
@@ -970,7 +1137,7 @@ function openPrompter() {
   buildText(scriptEl.value || " ");
   if (!words.length) { toast("Escribe o pega un guion primero."); return; }
   $("editor").hidden = true; P.hidden = false;
-  pos = anchor = 0; lastRendered = -1; elapsedBefore = 0; $("clock").textContent = "0:00";
+  pos = anchor = 0; lastRendered = -1; elapsedBefore = 0; spoken = []; $("clock").textContent = "0:00";
   setStatus("", S.mode === "voice" ? (voice.kind ? "Toca el micrófono" : "Voz no disponible") : "Listo");
   applyLook(); paintWords(); paintGo(); showHud();
   try { if (document.documentElement.requestFullscreen && matchMedia("(max-width: 900px)").matches) document.documentElement.requestFullscreen().catch(() => {}); } catch {}
@@ -983,7 +1150,7 @@ function closePrompter() {
 $("startBtn").onclick = openPrompter;
 $("exitBtn").onclick = closePrompter;
 $("goBtn").onclick = () => { running ? pause(false) : start(); };
-$("restartBtn").onclick = () => { elapsedBefore = 0; words.forEach(w => w.t = null); if (startedAt) startedAt = performance.now(); $("clock").textContent = "0:00"; jumpTo(0, false); };
+$("restartBtn").onclick = () => { elapsedBefore = 0; spoken = []; words.forEach(w => w.t = null); if (startedAt) startedAt = performance.now(); $("clock").textContent = "0:00"; jumpTo(0, false); };
 const setSize = (v) => { S.size = Math.max(22, Math.min(140, v)); saveS(); syncControls(); applyLook(); };
 $("smallerBtn").onclick = () => setSize(S.size - 6);
 $("biggerBtn").onclick = () => setSize(S.size + 6);
@@ -1063,7 +1230,9 @@ function syncControls() {
   $("margin").value = S.margin; $("marginOut").textContent = S.margin + "%";
   $("leading").value = S.leading; $("leadingOut").textContent = (+S.leading).toFixed(2);
   $("linePos").value = S.linePos; $("linePosOut").textContent = S.linePos + "%";
-  $("mirrorH").checked = S.mirrorH; $("mirrorV").checked = S.mirrorV; $("dimRead").checked = S.dimRead; $("countdownOn").checked = S.countdownOn;
+  $("mirrorH").checked = S.mirrorH; $("mirrorV").checked = S.mirrorV; $("dimRead").checked = S.dimRead; $("countdownOn").checked = S.countdownOn; $("switchOn").checked = S.switchOn; $("generalOn").checked = S.generalOn;
+  $("switchField").hidden = !S.switchOn; $("switchEx").textContent = S.switchWord.trim() || "switch";
+  if (document.activeElement !== $("switchWord")) $("switchWord").value = S.switchWord;
   document.querySelectorAll("#swatches button").forEach(b => b.setAttribute("aria-pressed", b.dataset.color === S.color));
 }
 document.querySelectorAll("#modeSeg button").forEach(b => b.onclick = () => {
@@ -1076,8 +1245,11 @@ $("lang").onchange = (e) => { S.lang = e.target.value; saveS(); if (running && S
 [["speed", 1], ["size", 1], ["margin", 1], ["leading", 1], ["linePos", 1]].forEach(([id]) => {
   $(id).addEventListener("input", (e) => { S[id] = +e.target.value; saveS(); syncControls(); applyLook(); });
 });
-["mirrorH", "mirrorV", "dimRead", "countdownOn"].forEach(id => $(id).onchange = (e) => { S[id] = e.target.checked; saveS(); applyLook(); syncControls(); });
+["mirrorH", "mirrorV", "dimRead", "countdownOn", "switchOn", "generalOn"].forEach(id => $(id).onchange = (e) => { S[id] = e.target.checked; saveS(); applyLook(); syncControls(); });
+$("generalOn").addEventListener("change", addGeneral);
 document.querySelectorAll("#swatches button").forEach(b => b.onclick = () => { S.color = b.dataset.color; saveS(); syncControls(); applyLook(); });
+$("switchWord").addEventListener("input", (e) => { S.switchWord = e.target.value; saveS(); syncControls(); });
+$("switchWord").addEventListener("blur", () => { if (!tokenize(S.switchWord).length) S.switchWord = "switch"; saveS(); syncControls(); });
 syncControls();
 
 /* ---------------- Cámara y grabación ---------------- */
@@ -1119,7 +1291,7 @@ $("recBtn").onclick = () => {
     document.body.append(a); a.click(); a.remove();
     toast("Toma guardada en tus descargas.");
   };
-  words.forEach(w => { w.v = null; }); recT0 = performance.now();
+  [...spoken, ...words].forEach(w => { w.v = null; }); recT0 = performance.now();
   recorder.start(1000); $("recBtn").classList.add("rec-on");
   if (!running) start();
 };
