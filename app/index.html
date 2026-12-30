@@ -773,6 +773,7 @@ function paintWords() {
   $("progress").style.width = (words.length ? Math.min(1, pos / words.length) * 100 : 0) + "%";
 }
 function jumpTo(i, snap) {
+  endWait();
   pos = anchor = Math.max(0, Math.min(words.length, i));
   lastStampPos = pos;
   partialSeen = "";
@@ -829,13 +830,25 @@ function onFinal(text) {
   pos = Math.max(pos, p); anchor = pos;
   setTargetFromPos(false); paintWords(); checkEnd();
 }
-function checkEnd() { if (pos >= words.length && words.length) setTimeout(() => { if (pos >= words.length && !sw.asking) finish(); }, 900); }
+function checkEnd() {
+  if (sw.ended || pos < words.length || !words.length) return;
+  setTimeout(() => { if (running && !sw.ended && pos >= words.length && !sw.asking) { if (canSwitchMore()) waitTopic(); else finish(); } }, 900);
+}
+/* Al terminar un guion, si hay otros temas guardados, sigue escuchando por si le piden uno. */
+const canSwitchMore = () => S.switchOn && S.mode === "voice" && otherTopics().some(s => s.id !== GENERAL.id && s.id !== SAMPLE.id);
+function waitTopic() {
+  sw.ended = true; sw.endedAt = elapsed();
+  showTopics("Di tu palabra secreta y otro tema, o toca pausa para terminar", [], false, 4000);
+  clearTimeout(sw.endTimer); sw.endTimer = setTimeout(() => { if (sw.ended) finish(); }, 600000);   // no deja el micrófono abierto para siempre
+}
+function endWait() { if (!sw.ended) return; sw.ended = false; clearTimeout(sw.endTimer); sw.waited += elapsed() - sw.endedAt; }
+const stopOrFinish = () => { sw.ended ? finish() : pause(false); };
 
 /* ---------------- Cambiar de tema con la voz ----------------
    «switch, perros»: al oír la palabra secreta, lo que sigue es el título de otro guion guardado.
    asking: ya oímos la palabra y falta el tema. armed: además, esa frase ya terminó y el tema puede venir en la siguiente.
    utter: el tema ya cambió, pero el reconocedor sigue mandando la misma frase. */
-const sw = { asking: false, armed: false, utter: false, timer: 0, tema: "" };   // tema: el que se pidió al abrir el guion general
+const sw = { asking: false, armed: false, utter: false, timer: 0, tema: "", ended: false, endedAt: 0, endTimer: 0, waited: 0 };   // tema: el que se pidió al abrir el guion general
 const SWITCH_HEARD = ["suich", "suiche", "suicha", "suits"];   // como a veces se escribe «switch» en español
 const TOPIC_STOP = new Set("a al el la los las un una unos unas de del y o en con mi mis su sus que sobre acerca para por es ahora vamos quiero hablar hablemos habla hablame cargame carga pon ponme cambia cambiame cambio tema temas guion bueno eh este ver".split(" "));
 const NUMS = { uno: "1", dos: "2", tres: "3", cuatro: "4", cinco: "5", seis: "6", siete: "7", ocho: "8", nueve: "9", diez: "10" };
@@ -900,7 +913,7 @@ function switchTo(s, tema) {
   if (!countWords(s.body)) { showTopics(`«${name}» está vacío`, [], false, 3000); return false; }
   const before = currentId; currentId = s.id; loadCurrent();
   if (!canVoice()) { currentId = before; loadCurrent(); showTopics(`Para leer «${name}» con tu voz necesitas Fluye Pro`, [], false, 5000); return false; }
-  saveScripts(); renderLib();
+  saveScripts(); renderLib(); endWait();
   spoken.push(...words.filter(w => w.t != null));
   buildText(s.body, tema);
   pos = anchor = 0; lastRendered = -1; lastStampPos = 0; lastStampT = elapsed();
@@ -1061,7 +1074,7 @@ function voiceStop() {
 function setStatus(kind, text) { const c = $("status"); c.className = "chip" + (kind ? " " + kind : ""); $("statusText").textContent = text; }
 function updateStatus() {
   const silent = performance.now() - lastHeard;
-  if (sw.asking) { setStatus("wait", "¿Qué tema?"); return; }
+  if (sw.asking || sw.ended) { setStatus("wait", sw.ended ? "Di otro tema" : "¿Qué tema?"); return; }
   if (!voice.heardAny && startedAt && performance.now() - startedAt > 8000) setStatus("err", "No te oigo");
   else if (silent < 1600) setStatus("live", "Escuchando");
   else setStatus("wait", "Te espero…");
@@ -1095,6 +1108,7 @@ function start() {
   } else begin();
 }
 function pause(fromEngine) {
+  endWait();
   if (running && !counting && startedAt) elapsedBefore += performance.now() - startedAt;
   startedAt = 0; running = false; counting = false; $("countdown").hidden = true;
   stopAsking(); sw.utter = false;
@@ -1105,7 +1119,7 @@ function pause(fromEngine) {
 }
 function finish() {
   if (!running) return;
-  const secs = elapsed(); pause(false);
+  endWait(); const secs = elapsed() - sw.waited; pause(false);   // sin contar la espera entre temas
   $("fTime").textContent = fmtTime(secs);
   const total = spoken.length + words.length;
   $("fWords").textContent = total;
@@ -1141,7 +1155,7 @@ $("fSrt").onclick = async () => {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], { type: "application/x-subrip" })); a.download = filename;
   document.body.append(a); a.click(); a.remove(); toast("Subtítulos guardados en tus descargas.");
 };
-$("fAgain").onclick = () => { $("finish").hidden = true; elapsedBefore = 0; spoken = []; words.forEach(w => w.t = null); $("clock").textContent = "0:00"; jumpTo(0, true); };
+$("fAgain").onclick = () => { $("finish").hidden = true; elapsedBefore = 0; spoken = []; sw.waited = 0; words.forEach(w => w.t = null); $("clock").textContent = "0:00"; jumpTo(0, true); };
 $("fClose").onclick = () => { $("finish").hidden = true; };
 
 let wake = null;
@@ -1160,7 +1174,7 @@ function openPrompter() {
   buildText(scriptEl.value || " ");
   if (!words.length) { toast("Escribe o pega un guion primero."); return; }
   $("editor").hidden = true; P.hidden = false;
-  pos = anchor = 0; lastRendered = -1; elapsedBefore = 0; spoken = []; $("clock").textContent = "0:00";
+  pos = anchor = 0; lastRendered = -1; elapsedBefore = 0; spoken = []; sw.waited = 0; $("clock").textContent = "0:00";
   setStatus("", S.mode === "voice" ? (voice.kind ? "Toca el micrófono" : "Voz no disponible") : "Listo");
   applyLook(); paintWords(); paintGo(); showHud();
   try { if (document.documentElement.requestFullscreen && matchMedia("(max-width: 900px)").matches) document.documentElement.requestFullscreen().catch(() => {}); } catch {}
@@ -1172,8 +1186,8 @@ function closePrompter() {
 }
 $("startBtn").onclick = openPrompter;
 $("exitBtn").onclick = closePrompter;
-$("goBtn").onclick = () => { running ? pause(false) : start(); };
-$("restartBtn").onclick = () => { elapsedBefore = 0; spoken = []; words.forEach(w => w.t = null); if (startedAt) startedAt = performance.now(); $("clock").textContent = "0:00"; jumpTo(0, false); };
+$("goBtn").onclick = () => { running ? stopOrFinish() : start(); };
+$("restartBtn").onclick = () => { endWait(); elapsedBefore = 0; spoken = []; sw.waited = 0; words.forEach(w => w.t = null); if (startedAt) startedAt = performance.now(); $("clock").textContent = "0:00"; jumpTo(0, false); };
 const setSize = (v) => { S.size = Math.max(22, Math.min(140, v)); saveS(); syncControls(); applyLook(); };
 $("smallerBtn").onclick = () => setSize(S.size - 6);
 $("biggerBtn").onclick = () => setSize(S.size + 6);
@@ -1197,7 +1211,7 @@ stage.addEventListener("pointermove", (e) => {
 });
 const endDrag = (e) => {
   if (!userDrag) return; userDrag = false;
-  if (moved) { const p = posFromY(); pos = anchor = p; partialSeen = ""; paintWords(); if (S.mode !== "auto") setTargetFromPos(false); else yTarget = y; }
+  if (moved) { endWait(); const p = posFromY(); pos = anchor = p; partialSeen = ""; paintWords(); if (S.mode !== "auto") setTargetFromPos(false); else yTarget = y; }
   else {
     const el = document.elementFromPoint(e.clientX, e.clientY);
     if (el && el.classList && el.classList.contains("w")) { jumpTo(+el.dataset.i, false); }
@@ -1209,7 +1223,7 @@ stage.addEventListener("wheel", (e) => {
   e.preventDefault(); showHud();
   const d = S.mirrorV ? e.deltaY : -e.deltaY;
   y += d * 0.6; yTarget = y;
-  clearTimeout(stage._wt); stage._wt = setTimeout(() => { pos = anchor = posFromY(); paintWords(); if (S.mode !== "auto") setTargetFromPos(false); }, 160);
+  clearTimeout(stage._wt); stage._wt = setTimeout(() => { endWait(); pos = anchor = posFromY(); paintWords(); if (S.mode !== "auto") setTargetFromPos(false); }, 160);
 }, { passive: false });
 
 function nudgeLines(n) {
@@ -1226,7 +1240,7 @@ document.addEventListener("keydown", (e) => {
   if (P.hidden) return;
   if (e.target.matches && e.target.matches("input,select,textarea")) return;
   const k = e.key;
-  if (k === " " || k === "Enter" || k === "b" || k === "B") { e.preventDefault(); running ? pause(false) : start(); }
+  if (k === " " || k === "Enter" || k === "b" || k === "B") { e.preventDefault(); running ? stopOrFinish() : start(); }
   else if (k === "ArrowDown" || k === "PageDown" || k === "ArrowRight") { e.preventDefault(); nudgeLines(k === "PageDown" ? 3 : 1); }
   else if (k === "ArrowUp" || k === "PageUp" || k === "ArrowLeft") { e.preventDefault(); nudgeLines(k === "PageUp" ? -3 : -1); }
   else if (k === "+" || k === "=") setSize(S.size + 4);
